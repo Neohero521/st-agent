@@ -1448,12 +1448,18 @@ body.sta-lock {
 /* ------------------------------ Responsive ------------------------------ */
 
 @media (max-width: 720px), (pointer: coarse) {
+    /* 移动端主入口是酒馆魔法棒；悬浮球会压住输入区，沿用 v1.48 后的移动策略隐藏。 */
+    .sta-fab { display: none; }
+
     .sta-panel {
         top: 0;
         right: 0;
         bottom: 0;
         width: 100vw;
         width: 100dvw;
+        height: 100vh;
+        height: 100dvh;
+        height: var(--sta-vh, 100dvh);
         max-width: none;
         border: none;
         border-radius: 0;
@@ -1517,5 +1523,25 @@ body.sta-lock {
         animation-iteration-count: 1 !important;
         transition-duration: .001ms !important;
         scroll-behavior: auto !important;
+    }
+}
+
+/* 酒馆魔法棒入口：不在 .sta-root 内，单独保证移动端触控热区和点击层级。 */
+#extensionsMenu .sta-menu-item {
+    min-height: 38px;
+    align-items: center;
+    -webkit-tap-highlight-color: rgba(221, 185, 104, .18);
+    touch-action: manipulation;
+    user-select: none;
+}
+
+#extensionsMenu .sta-menu-item:focus-visible {
+    outline: 2px solid rgba(221, 185, 104, .55);
+    outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+    #extensionsMenu .sta-menu-item {
+        min-height: 44px;
     }
 }

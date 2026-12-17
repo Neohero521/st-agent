@@ -22,22 +22,68 @@ function stickToBottom(force = false) {
     if (force || nearBottom(log)) log.scrollTop = log.scrollHeight;
 }
 
+let menuObserver = null;
+let menuDelegationBound = false;
+
+/**
+ * 魔法棒菜单点击入口。
+ *
+ * 移动端 ST 的扩展菜单会经过 Popper、键盘可交互化和全局 html 关闭逻辑，
+ * 个别 WebView 上直接挂在条目上的 click 可能在菜单重绘/节点替换后丢失。
+ * 因此在 document 捕获阶段做一次事件委托；togglePanel(true) 本身幂等。
+ */
+function bindMenuDelegation() {
+    if (menuDelegationBound) return;
+    menuDelegationBound = true;
+    document.addEventListener('click', event => {
+        const item = event.target?.closest?.('.sta-menu-item');
+        if (!item) return;
+        event.preventDefault();
+        openAgentPanelFromMenu();
+    }, true);
+}
+
+function openAgentPanelFromMenu() {
+    try {
+        if (!currentView?.panel || !currentView?.root?.isConnected) {
+            // 启动中途失败 / 扩展重载留下残根时，菜单仍应能把面板重建出来。
+            document.querySelectorAll('.sta-root').forEach(node => node.remove());
+            buildPanel();
+        }
+        togglePanel(true);
+    } catch (error) {
+        console.error('[st-agent] 魔法棒入口打开面板失败：', error);
+        // 最后兜底：至少把错误暴露出来，避免手机端表现为“点了没反应”。
+        try {
+            window.alert?.(`ST Agent 面板打开失败：${error?.message || error}`);
+        } catch { /* alert 不可用时只保留 console */ }
+    }
+}
+
 export function buildMenuEntry() {
+    bindMenuDelegation();
     const menu = document.getElementById('extensionsMenu');
     if (!menu) {
         setTimeout(buildMenuEntry, 600);
         return;
     }
-    if (menu.querySelector('.sta-menu-item')) return;
-    const item = document.createElement('div');
-    item.className = 'list-group-item flex-container flexGap5 interactable sta-menu-item';
-    item.innerHTML = '<div class="fa-solid fa-wand-magic-sparkles extensionsMenuExtensionButton"></div><span>ST Agent</span>';
-    item.title = 'ST Agent · 在酒馆内自主执行的 Agent';
-    item.addEventListener('click', () => togglePanel(true));
-    menu.appendChild(item);
-    new MutationObserver(() => {
-        if (!menu.querySelector('.sta-menu-item')) buildMenuEntry();
-    }).observe(menu, { childList: true });
+    if (!menu.querySelector('.sta-menu-item')) {
+        const item = document.createElement('div');
+        item.className = 'list-group-item flex-container flexGap5 interactable sta-menu-item';
+        item.setAttribute('role', 'button');
+        item.setAttribute('tabindex', '0');
+        item.innerHTML = '<div class="fa-solid fa-wand-magic-sparkles extensionsMenuExtensionButton"></div><span>ST Agent</span>';
+        item.title = 'ST Agent · 在酒馆内自主执行的 Agent';
+        item.setAttribute('aria-label', '打开 ST Agent');
+        menu.appendChild(item);
+    }
+    if (menuObserver) menuObserver.disconnect();
+    menuObserver = new MutationObserver(() => {
+        if (!document.getElementById('extensionsMenu')?.querySelector('.sta-menu-item')) {
+            buildMenuEntry();
+        }
+    });
+    menuObserver.observe(menu, { childList: true });
 }
 
 export function togglePanel(open) {

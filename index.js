@@ -101,14 +101,32 @@ export function initialize() {
         clearStaleInjectPrompts();
     } catch { /* 清不动不影响面板 */ }
     if (!settings.enabled) return;
-    if (document.querySelector('.sta-root')) return; // 幂等：避免重复加载时叠加面板
+    const existingRoot = document.querySelector('.sta-root');
+    if (existingRoot) {
+        // 幂等：正常重复加载不叠加面板；但若上一次启动在 bind 后、菜单注册前中断，
+        // 不能因为残根直接 return，否则手机魔法棒里永远没有入口。
+        if (currentView?.panel?.isConnected) {
+            buildMenuEntry();
+            return;
+        }
+        existingRoot.remove();
+    }
     buildPanel();
-    initSessions();
-    installSessionPersistence();
-    window.addEventListener('beforeunload', flushSessions);
+    // 菜单入口优先于会话恢复/模型列表等非关键路径；旧会话数据异常不能让手机端打不开面板。
     buildMenuEntry();
-    populateProfiles();
-    syncSettingsUI();
+    try {
+        initSessions();
+        installSessionPersistence();
+        window.addEventListener('beforeunload', flushSessions);
+    } catch (error) {
+        console.error('[st-agent] 会话恢复失败，面板仍可使用：', error);
+    }
+    try {
+        populateProfiles();
+        syncSettingsUI();
+    } catch (error) {
+        console.error('[st-agent] 设置界面初始化失败，面板仍可使用：', error);
+    }
     // 预设是被插件影响得最狠的一条：preset.promptAdd/Edit 改的是「当前预设」，
     // 而任何输入框发出的请求都用这份预设。启动时扫一次，有残留就在面板里说清楚怎么清。
     try {

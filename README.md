@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.60.0**（Obsidian Gold Console 视觉重构：全新品牌徽标与空态主视觉、统一设计 token、消息/工具/审批/设置/会话全组件精修，移动端安全区与 reduced-motion 适配）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.60.1**（修复移动端魔法棒入口：菜单事件委托、入口优先注册、残损面板自愈，并恢复移动端全屏/安全区适配）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -153,6 +153,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.60.1** 移动端魔法棒入口修复：菜单点击改为 document 捕获阶段委托，菜单重绘不丢事件；入口先于会话恢复和模型配置初始化注册，非关键初始化异常不再挡住菜单；残损面板自动重建。恢复移动端隐藏 FAB、`--sta-vh` 全屏高度和 44px 菜单触控热区。npm test 111/111，jsdom 菜单/面板/设置/会话冒烟通过。
 - **v1.60.0** Obsidian Gold Console 整体视觉重构：新生成六边形金色徽标与暗色轨道主视觉，重写 `style.css` 设计 token、面板层级、消息/工具/审批/计划/composer/设置抽屉/会话列表/空态；头部操作改为内联 SVG，修复组件 `display` 覆盖 `hidden`、抽屉透底与会话标记为空等问题。npm test 111/111，jsdom 真实入口启动及打开面板/设置/会话交互 0 error。详见 [`docs/v1.60-ui-redesign.md`](docs/v1.60-ui-redesign.md)。
 - **v1.59.0** 对标 DSH 0.3：`repeat-tool-reminder` 口径对齐（`job.output`/`sub.result` 成功等待重置链，`goal.update`/`team.task.update` 等状态更新透明，被拒调用计数）；新增 `index-history-pure.js`，压缩时保护工具调用/回执配对。npm test 111/111。详见 [`docs/v1.59-dsh-parity.md`](docs/v1.59-dsh-parity.md)。
 - **v1.58.0** Agent 内核可靠性：未知工具候选纠错与已删域指路；空轮按协议自动纠正重试（≤2）；429/5xx/网络抖动退避重试（≤2）；最大步数前注入收尾指令。新增 `index-agent-policy.js` 与 `tests/agent-policy.test.mjs`，npm test 101/101。详见 [`docs/v1.58-agent-kernel.md`](docs/v1.58-agent-kernel.md)。
