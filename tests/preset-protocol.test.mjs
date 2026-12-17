@@ -181,3 +181,89 @@ test('stripPresetTags：未闭合 think_nya 后面的整段都丢，<game> 内�
     assert.equal(genmode.stripPresetTags('开头<think_nya>没闭合的思考'), '开头');
     assert.equal(genmode.stripPresetTags('<game>正文<summary>卡片</summary></game>'), '正文<summary>卡片</summary>');
 });
+/* ------------------------------ v1.56.1 运行时字段复查 ------------------------------ */
+
+test('prompt_order 才是启用状态：未选中的互斥菜单块不进提示，顺序按 order', () => {
+    const oai = {
+        preset_settings_openai: '猫神',
+        prompts: [
+            { identifier: 'a', name: '选中文风', enabled: true, content: '电影运镜。' },
+            { identifier: 'b', name: '未选文风', enabled: true, content: '纯五感写实。' },
+            { identifier: 'c', name: '关闭块', content: '不该出现。' },
+        ],
+        prompt_order: [
+            { character_id: 100001, order: [
+                { identifier: 'c', enabled: false },
+                { identifier: 'b', enabled: false },
+                { identifier: 'a', enabled: true },
+            ] },
+        ],
+    };
+    const active = pure.activePresetPrompts(oai, 0);
+    assert.deepEqual(active.map(p => p.identifier), ['a']);
+    const r = pure.collectPresetBlocks(oai, { limit: 0, characterId: 0 });
+    assert.match(r.text, /电影运镜/);
+    assert.equal(r.text.includes('纯五感'), false);
+    assert.equal(r.text.includes('不该出现'), false);
+});
+
+test('角色策略组优先于全局 dummyId；找不到时回退最大组', () => {
+    const oai = {
+        prompts: [{ identifier: 'x', content: 'X' }],
+        prompt_order: [
+            { character_id: 100001, order: [{ identifier: 'x', enabled: true }] },
+            { character_id: 'char-avatar-zzz', order: [{ identifier: 'x', enabled: false }] },
+        ],
+    };
+    assert.equal(pure.promptOrderGroup(oai, 'char-avatar-zzz').character_id, 'char-avatar-zzz');
+    // 角色组里 x 关闭 → 空
+    assert.equal(pure.activePresetPrompts(oai, 'char-avatar-zzz').length, 0);
+    // 未知 id 回退全局 100001
+    assert.equal(pure.activePresetPrompts(oai, 999).length, 1);
+});
+
+test('ST 原生 injection_position=1 识别为 in_chat 并按 depth/order 排序', () => {
+    const mk = (id, depth, order, content) => ({
+        identifier: id, name: id, content,
+        injection_position: 1, injection_depth: depth, injection_order: order,
+    });
+    const oai = {
+        prompts: [
+            { identifier: 'r1', name: 'relative', injection_position: 0, content: '相对块' },
+            mk('d4', 4, 100, '深块'),
+            mk('d0', 0, 100, '浅块'),
+        ],
+        prompt_order: [{ character_id: 100001, order: ['r1', 'd4', 'd0'].map(identifier => ({ identifier, enabled: true })) }],
+    };
+    const r = pure.collectPresetBlocks(oai, { limit: 0 });
+    assert.deepEqual(r.blocks.map(b => b.id), ['r1', 'd0', 'd4']);
+    assert.equal(r.blocks[1].position, 'in_chat d0 o100');
+});
+
+test('injection_trigger 非 normal 的块跳过并计入 skipped', () => {
+    const oai = {
+        prompts: [
+            { identifier: 'n', content: '普通规则' },
+            { identifier: 'c', content: '续写专用 nudge', injection_trigger: ['continue'] },
+        ],
+        prompt_order: [{ character_id: 100001, order: ['n', 'c'].map(identifier => ({ identifier, enabled: true })) }],
+    };
+    const r = pure.collectPresetBlocks(oai, { limit: 0 });
+    assert.deepEqual(r.blocks.map(b => b.id), ['n']);
+    assert.equal(r.skipped[0].reason, 'trigger');
+});
+
+test('长文风块顺带提到 <summary> 不整段误杀（>800 字保留语义）', () => {
+    const long = '运镜要求：'.padEnd(900, '细') + '结尾用 <summary> 写场记。';
+    const v = pure.classifyPresetBlock({ id: 'long-style', content: long });
+    assert.equal(v.keep, true);
+    assert.match(v.content, /summary/);
+});
+
+test('没有 prompt_order 时退回 prompts[].enabled 字段', () => {
+    const oai = { prompts: [
+        { identifier: 'on', enabled: true, content: '开' },
+        { identifier: 'off', enabled: false, content: '关' },
+    ] };
+    assert.deepEqual(pure.activePresetPrompts(oai).map(p => p.identifier), ['on']);
+});

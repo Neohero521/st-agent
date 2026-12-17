@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.56.0**（双端控制层 + 完全隔离 + 预设协议隔离 + 写卡双模式 + 设计整修 + 预设读取补全 + 输出质量 + 全仓审计）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.56.1**（双端控制层 + 完全隔离 + 预设协议隔离 + 写卡双模式 + 设计整修 + 预设读取补全 + 输出质量 + 全仓审计）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -155,6 +155,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.56.1** 预设读取复查：按 ST 1.19.1 `PromptManager` 真实口径修四处——启用状态改读 `prompt_order` 角色组（旧实现把互斥单选菜单全部注入）；位置识别补 `injection_position/depth/order`；`injection_trigger` 非 normal 的块跳过；渲染协议只跳过 ≤800 字纯格式短块，避免误杀长文风块。新增 `promptOrderGroup` / `activePresetPrompts`，`gen.author` 工具检测只扫启用块。npm test 127 项 126 pass / 1 skip。
 - **v1.56.0** 预设协议隔离：遇到 SoliUmbra「小猫之神」这类**协议型预设**（`SPresetSettings` JSON 配置、`<<<|catgodml|…>>>` 宏、`soliumbra_reply` / `reply` 工具、`<game>` / `<summary>` / `<options>` / `<think_nya>` 渲染标签），不再原样灌进 Agent 提示——配置块、工具协议块、渲染标签协议块一律跳过（语义块全保留，跳过数量与原因写进提示），catgodml 宏与注释宏清掉；系统提示明确「预设私有标签与工具在本会话不生效，只取文风」。`gen.author` 的 preset 模式识别工具型预设后，把酒馆里**别人已注册**的工具带进请求（`stagent*` 仍不注册），并从 `tool_calls` 的 `game_content` 取回正文、脱掉 `<game>` 壳、丢掉 `think_nya`；空正文诊断增加「只有工具调用」分支。这就是「预设一开，思考完就没正文」的根因修法。新增 `tests/preset-protocol.test.mjs` 10 项，npm test 121 项 120 pass / 1 skip。详见 [`docs/v1.56-preset-protocol.md`](docs/v1.56-preset-protocol.md)。
 - **v1.55.0** 完全隔离：新增 `quietMode`（默认开）——开启时本扩展不往聊天请求里加任何东西：不挂 ToolManager 工具、不留 `extensionPrompts` 注入，`inject.set` 需 `confirm:true`；启动即 `enforceQuiet()` 清掉全部 `stagent*` 注册与自己的注入槽。新增 `st.isolate`（scan / clean / deep+confirm / restore）逐通道盘点与清理，面板抽屉加「完全隔离」开关和「隔离自检」按钮。预设改动前自动留快照，可一键还原——`preset.promptAdd/promptEdit` 改的是当前预设，任何输入框发出的请求都会中招，这是最隐蔽的一条。工具 247→249，npm test 111 项 110 pass / 1 skip。详见 [`docs/v1.55-isolation.md`](docs/v1.55-isolation.md)。
 - **v1.54.1** 全仓深度审计：修 3 个真 bug —— ① JSR 每个增量会同时发 `js_stream_token_received_fully`（全文）与 `_incrementally`（增量），旧版两个都累加，正文被拼成「全文+增量」的重复错位（「牛头不对马嘴」的直接来源），现在 fully 覆盖、incrementally 只在没收到 fully 时兜底；② 看门狗原来只在挂上事件总线时启动，`stream=false` 挂起会永久卡住，现在无条件超时中止；③ 截断判定单凭「估算 ≥ 95% 上限」就续写，而 `estimateTokens` 对中文按 1.3 token/字高估，写完的长回复会被误续成两份，现在这一档必须同时「结尾不是收句标点」。另剪断 `adv-tools-v22 ↔ tools ↔ index-prompt` 的循环依赖（92 个模块逐个 import 原 23 个 TDZ 失败 → 0）。新增 `tests/truncation.test.mjs`，npm test 106 项 105 pass / 1 skip。详见 [`docs/v1.54.1-deep-audit.md`](docs/v1.54.1-deep-audit.md)。

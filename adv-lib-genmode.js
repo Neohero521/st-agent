@@ -16,6 +16,7 @@
  */
 
 import { thApi, c } from './adv-lib-compat.js';
+import { activePresetPrompts } from './adv-lib-preset-pure.js';
 
 export const GEN_MODES = ['preset', 'isolated'];
 
@@ -175,9 +176,9 @@ export function stripThinking(text) {
 export function presetUsesTools() {
     try {
         const ctx = c()?.getContext?.() || c() || {};
-        const prompts = ctx.chatCompletionSettings?.prompts || ctx.oai_settings?.prompts || [];
+        const oai = ctx.chatCompletionSettings || ctx.oai_settings || {};
+        const prompts = activePresetPrompts(oai, ctx.characterId);
         for (const p of prompts) {
-            if (!p || p.enabled === false) continue;
             const body = String(p.content ?? '');
             if (!body) continue;
             if (/<run_tool_replacement>|soliumbra_reply|<tool_calls>/i.test(body)) return true;

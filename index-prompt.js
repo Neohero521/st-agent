@@ -80,7 +80,7 @@ function readPresetBlocks() {
         // 预设的「已展开」形态在 chatCompletionSettings（即 oai_settings）里。
         // 不能用 getSelectedPreset()——它只返回下拉框的 value（一个下标字符串），拿不到内容。
         const s = c.chatCompletionSettings;
-        const collected = collectPresetBlocks(s, { limit: clampPresetCharLimit(settings.presetCharLimit) });
+        const collected = collectPresetBlocks(s, { limit: clampPresetCharLimit(settings.presetCharLimit), characterId: c.characterId });
         if (!collected) return null;
 
         let text = collected.text;

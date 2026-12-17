@@ -61,7 +61,12 @@ export function stripPresetDirectives(text) {
 
 /**
  * 判定一条预设块该不该进 Agent 提示。
- * 返回 { keep, reason, content }，reason ∈ normal | empty | config | tool-protocol | render-protocol
+ * 返回 { keep, reason, content }，reason ∈
+ *   normal | empty | config | tool-protocol | render-protocol | trigger
+ *
+ * 注意 render-protocol 只跳过「短的纯格式指令块」（≤800 字）。长文风块里顺带提到
+ * <summary>/<options> 之类标签时不能整段误杀——用户要求预设语义尽量全读，
+ * 标签冲突由系统提示里的「私有协议不生效」统一兜底。
  */
 export function classifyPresetBlock(block) {
     const raw = String(block?.content ?? '').trim();
@@ -71,10 +76,59 @@ export function classifyPresetBlock(block) {
         return { keep: false, reason: 'config', content: '' };
     }
     if (PRESET_TOOL_RE.test(raw)) return { keep: false, reason: 'tool-protocol', content: '' };
-    if (PRESET_RENDER_RE.test(raw)) return { keep: false, reason: 'render-protocol', content: '' };
+    if (raw.length <= 800 && PRESET_RENDER_RE.test(raw)) {
+        return { keep: false, reason: 'render-protocol', content: '' };
+    }
     const content = stripPresetDirectives(raw);
     if (!content) return { keep: false, reason: 'empty', content: '' };
     return { keep: true, reason: 'normal', content };
+}
+
+/**
+ * 该块是否绑定了生成类型触发器（injection_trigger）。
+ * 预设里的「继续时触发 / 模拟用户时触发」块不属于普通对话生成，Agent 每轮带着会误导读法。
+ * 没有触发器或包含 normal 都视为普通块。
+ */
+export function isTriggerOnly(p, generationType = 'normal') {
+    const triggers = p?.injection_trigger;
+    if (!Array.isArray(triggers) || !triggers.length) return false;
+    return !triggers.map(String).includes(generationType);
+}
+
+/**
+ * 选出当前真正启用的提示词。
+ *
+ * ST 的启用状态与顺序不在 prompts[].enabled（Prompt 类构造时根本不存 enabled），
+ * 而在 prompt_order[角色组].order[].enabled；全局策略的 dummyId 在 1.19 是 100001，
+ * 旧版/角色策略可能是 100000 或角色 id。拿不到 prompt_order 时才退回 enabled 字段。
+ */
+export function promptOrderGroup(oaiSettings, characterId) {
+    const orders = Array.isArray(oaiSettings?.prompt_order) ? oaiSettings.prompt_order : [];
+    if (!orders.length) return null;
+    const byId = id => orders.find(o => String(o.character_id) === String(id));
+    if (characterId !== undefined && characterId !== null && characterId !== '') {
+        const mine = byId(characterId);
+        if (mine) return mine;
+    }
+    return byId(100001) || byId(100000)
+        || [...orders].sort((a, b) => (b.order?.length || 0) - (a.order?.length || 0))[0]
+        || null;
+}
+
+export function activePresetPrompts(oaiSettings, characterId) {
+    const prompts = Array.isArray(oaiSettings?.prompts) ? oaiSettings.prompts : [];
+    const group = promptOrderGroup(oaiSettings, characterId);
+    if (!group || !Array.isArray(group.order)) {
+        return prompts.filter(p => p && !p.marker && p.enabled !== false);
+    }
+    const byId = new Map(prompts.map(p => [String(p.identifier ?? p.id ?? ''), p]));
+    const out = [];
+    for (const entry of group.order) {
+        if (!entry || entry.enabled === false) continue;
+        const p = byId.get(String(entry.identifier ?? entry.id ?? ''));
+        if (p) out.push(p);
+    }
+    return out;
 }
 
 /** 这些 id 是 PromptManager 的占位符，本体内容由酒馆在生成时填充，读出来只有空壳。 */
@@ -93,13 +147,25 @@ export function clampPresetCharLimit(v, fallback = DEFAULT_PRESET_CHAR_LIMIT) {
 
 export function positionOf(p) {
     const pos = p?.position;
-    if (!pos || !pos.type) return { type: 'none', depth: null, order: null, label: '(占位符)' };
-    if (pos.type === 'in_chat') {
-        const depth = Number.isFinite(Number(pos.depth)) ? Number(pos.depth) : null;
-        const order = Number.isFinite(Number(pos.order)) ? Number(pos.order) : null;
+    // JSR 展开形态：{ type:'in_chat'|'relative', depth, order }
+    if (pos && pos.type) {
+        if (pos.type === 'in_chat') {
+            const depth = Number.isFinite(Number(pos.depth)) ? Number(pos.depth) : null;
+            const order = Number.isFinite(Number(pos.order)) ? Number(pos.order) : null;
+            return { type: 'in_chat', depth, order, label: `in_chat d${depth ?? '?'} o${order ?? '?'}` };
+        }
+        return { type: String(pos.type), depth: null, order: null, label: String(pos.type) };
+    }
+    // ST 原生形态：injection_position 0=relative（按 prompt_order 排），1=absolute/in-chat（按 depth/order 插）
+    if (p && (p.injection_position === 1 || Number(p.injection_position) === 1)) {
+        const depth = Number.isFinite(Number(p.injection_depth)) ? Number(p.injection_depth) : null;
+        const order = Number.isFinite(Number(p.injection_order)) ? Number(p.injection_order) : null;
         return { type: 'in_chat', depth, order, label: `in_chat d${depth ?? '?'} o${order ?? '?'}` };
     }
-    return { type: String(pos.type), depth: null, order: null, label: String(pos.type) };
+    if (p && p.injection_position === 0) {
+        return { type: 'relative', depth: null, order: null, label: 'relative' };
+    }
+    return { type: 'none', depth: null, order: null, label: '(占位符)' };
 }
 
 /**
@@ -196,19 +262,23 @@ export function presetSnapshot(preset, { raw = false, rawLimit = 120000 } = {}) 
  *
  * 返回 { name, blocks: [{id,name,role,position,chars,content}], text, truncated, chars }。
  */
-export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_LIMIT } = {}) {
+export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_LIMIT, characterId = null } = {}) {
     if (!oaiSettings || !Array.isArray(oaiSettings.prompts)) return null;
     const name = String(oaiSettings.preset_settings_openai || '');
     const relative = [];
     const inChat = [];
     const skipped = [];
 
-    for (const p of oaiSettings.prompts) {
+    for (const p of activePresetPrompts(oaiSettings, characterId)) {
         if (!p || p.marker) continue;
         const ident = String(p.identifier ?? p.id ?? '');
         if (PLACEHOLDER_IDS.includes(ident)) continue;
         const body = String(p.content ?? '').trim();
         if (!body) continue;
+        if (isTriggerOnly(p)) {
+            skipped.push({ id: ident, name: String(p.name ?? ident), reason: 'trigger', chars: body.length });
+            continue;
+        }
         const pos = positionOf(p);
         const verdict = classifyPresetBlock({ id: ident, name: p.name, content: body });
         if (!verdict.keep) {
