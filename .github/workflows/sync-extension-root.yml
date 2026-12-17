@@ -1,7 +1,6 @@
 name: Sync extension root from release package
 
-# v1.48.0
-
+# v1.48.0 健壮版：runner 访问 CDN 偶发失败时多重试 + 双短链备用 + 解压完整性校验
 on:
   workflow_dispatch:
   push:
@@ -16,15 +15,29 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[sync]') }}
     steps:
       - uses: actions/checkout@v4
-      - name: Apply v1.48.0 package to extension root
+      - name: Download and apply v1.48.0 package
         run: |
-          set -e
-          curl -fL --retry 3 --retry-delay 2 --max-time 120 -A 'Mozilla/5.0' -o /tmp/pkg.zip 'https://aka.doubaocdn.com/s/tn6vwLaVRP'
+          set -euo pipefail
+          URL1='https://aka.doubaocdn.com/s/8mNOyi1ef0'
+          URL2='https://aka.doubaocdn.com/s/tn6vwLaVRP'
+          download() { curl -fL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36' -o /tmp/pkg.zip "$1"; }
+          echo "== try primary CDN =="
+          if ! download "$URL1"; then
+            echo "== primary failed, try fallback CDN =="
+            download "$URL2"
+          fi
           ls -l /tmp/pkg.zip
+          file /tmp/pkg.zip || true
+          unzip -tq /tmp/pkg.zip
           rm -rf /tmp/pkg && mkdir -p /tmp/pkg
           unzip -q /tmp/pkg.zip -d /tmp/pkg
+          test -f /tmp/pkg/st-agent/manifest.json
+          test -f /tmp/pkg/st-agent/index.js
+          test -f /tmp/pkg/st-agent/style.css
           cp -fR /tmp/pkg/st-agent/. .
-          ls -l manifest.json package.json style.css index-ui.js adv-tools-v22.js adv-lib-spec-pure.js adv-lib-card-audit.js tests/spec-pure.test.mjs tests/card-audit.test.mjs
+          echo "== applied key files =="
+          ls -l manifest.json package.json style.css index-ui.js
+          find tests -maxdepth 1 -type f -name '*.test.mjs' | sort
       - name: Commit
         run: |
           git config user.name 'github-actions[bot]'
