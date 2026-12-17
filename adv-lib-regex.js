@@ -27,13 +27,7 @@ export function charBy(avatar) {
     const ctx = getContext();
     const list = Array.isArray(ctx.characters) ? ctx.characters : [];
     const av = String(avatar === undefined || avatar === null ? '' : avatar).trim();
-    if (av) {
-        // avatar 文件名 / 角色名 / **索引**（ctx.characterId 是索引，很多调用方会把索引传进来）
-        const byAvatar = list.find(x => x && x.avatar === av);
-        if (byAvatar) return byAvatar;
-        if (/^\d+$/.test(av)) return list[Number(av)] || null;
-        return list.find(x => x && x.name === av) || null;
-    }
+    if (av) return list.find(x => x && x.avatar === av) || null;
     // ctx.characterId 是 this_chid（**索引**，不是头像名）：拿它去比 avatar 会永远 null，
     // 那会让"默认写当前角色卡"静默退化成写全局（正则跑到别的卡上）。这里按索引取，再按对象兜底。
     const idx = ctx.characterId;

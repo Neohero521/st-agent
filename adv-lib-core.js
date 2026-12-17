@@ -8,7 +8,6 @@ import { branchChatAt, renameChatTo, attachedTriggers, triggerList, detachTrigge
  * 若检测到「酒馆助手」(JS-Slash-Runner) 的 window.TavernHelper，额外放开脚本树读写。
  */
 import { getContext } from '../../../extensions.js';
-import { thApi, thSoft } from './adv-lib-compat.js';
 
 export const c = () => getContext();
 
@@ -139,39 +138,11 @@ export function describeMessage(id) {
     };
 }
 
-function rangeString(from, to, total) {
-    const start = from === undefined || from === null || from === '' ? 0 : Math.max(0, indexOfId(from));
-    const end = to === undefined || to === null || to === '' ? Math.max(0, total - 1) : Math.min(total - 1, indexOfId(to));
-    return { start, end, str: `${start}-${end}` };
-}
-
-/**
- * 读楼层。有酒馆助手时走 getChatMessages（会带出 swipe 数组、当前 swipe 的 data/extra，
- * 并且与 JSR 的 role / hide_state 口径完全一致），没有就退回直接读 chat 数组。
- */
-export async function getMessages({ from, to, role, hide, includeSwipes = false } = {}) {
+export function getMessages({ from, to, role, hide } = {}) {
     const total = c().chat?.length ?? 0;
     if (!total) return { total: 0, messages: [] };
-    const { start, end, str } = rangeString(from, to, total);
-    const hideState = hide === 'hidden' ? 'hidden' : hide === 'visible' ? 'unhidden' : 'all';
-    if (thApi()?.getChatMessages) {
-        const list = await thSoft('getChatMessages', [str, { role: role || 'all', hide_state: hideState, include_swipes: !!includeSwipes }]);
-        if (Array.isArray(list)) {
-            const messages = list.map(m => ({
-                id: m.message_id,
-                role: m.role,
-                name: m.name,
-                hidden: !!m.is_hidden,
-                swipes: Array.isArray(m.swipes) ? m.swipes.length : 1,
-                swipe_id: m.swipe_id ?? 0,
-                chars: String(m.message ?? '').length,
-                text: String(m.message ?? '').slice(0, 1200),
-                variables: Object.keys(m.data || {}),
-                ...(includeSwipes ? { all_swipes: m.swipes } : {}),
-            }));
-            return { total, range: [start, end], count: messages.length, channel: 'tavern_helper', messages };
-        }
-    }
+    const start = from === undefined || from === '' ? 0 : Math.max(0, indexOfId(from));
+    const end = to === undefined || to === '' ? total - 1 : Math.min(total - 1, indexOfId(to));
     const out = [];
     for (let i = start; i <= end; i++) {
         const d = describeMessage(i);
@@ -181,25 +152,13 @@ export async function getMessages({ from, to, role, hide, includeSwipes = false 
         if (hide === 'visible' && d.hidden) continue;
         out.push(d);
     }
-    return { total, range: [start, end], count: out.length, channel: 'st-chat', messages: out };
+    return { total, range: [start, end], count: out.length, messages: out };
 }
 
-/** 改一条楼层（text / name / role / hidden / data / extra），优先 TH（会触发 MESSAGE_EDITED 等事件） */
-export async function setMessage({ id, text, name, role, hidden, data, extra } = {}) {
+export function setMessage({ id, text, name, role, hidden }) {
     const i = indexOfId(id);
     const m = c().chat[i];
     if (!m) throw new Error(`楼层 ${id} 不存在`);
-    if (thApi()?.setChatMessages) {
-        const patch = { message_id: i };
-        if (typeof text === 'string') patch.message = text;
-        if (name) patch.name = name;
-        if (role) patch.role = role;
-        if (typeof hidden === 'boolean') patch.is_hidden = hidden;
-        if (data && typeof data === 'object') patch.data = data;
-        if (extra && typeof extra === 'object') patch.extra = extra;
-        const ok = await thSoft('setChatMessages', [[patch], { refresh: 'affected' }]);
-        if (ok !== null) return { ...describeMessage(i), channel: 'tavern_helper' };
-    }
     if (typeof text === 'string') {
         m.mes = text;
         if (Array.isArray(m.swipes)) m.swipes[m.swipe_id ?? 0] = text;
@@ -213,54 +172,12 @@ export async function setMessage({ id, text, name, role, hidden, data, extra } =
         }
     }
     if (typeof hidden === 'boolean') m.is_system = hidden;
-    if (data && typeof data === 'object') {
-        if (!Array.isArray(m.variables)) m.variables = [{}];
-        m.variables[m.swipe_id ?? 0] = data;
-    }
-    if (extra && typeof extra === 'object') {
-        m.extra = extra;
-        if (!Array.isArray(m.swipe_info)) m.swipe_info = [];
-        m.swipe_info[m.swipe_id ?? 0] = extra;
-    }
     persistChat();
     refreshMessage(i);
-    return { ...describeMessage(i), channel: 'st-chat' };
+    return describeMessage(i);
 }
 
-/** 批量改楼层：一次 setChatMessages，刷新一次（大量改楼时比逐条快一个数量级） */
-export async function setMessages({ items = [], refresh = 'affected' } = {}) {
-    const list = (Array.isArray(items) ? items : []).map(x => ({ ...x, message_id: indexOfId(x.id ?? x.message_id) }));
-    if (!list.length) return { ok: true, updated: 0 };
-    if (thApi()?.setChatMessages) {
-        const ok = await thSoft('setChatMessages', [list, { refresh }]);
-        if (ok !== null) return { ok: true, updated: list.length, channel: 'tavern_helper', refresh };
-    }
-    for (const item of list) {
-        const m = c().chat[item.message_id];
-        if (!m) continue;
-        if (typeof item.message === 'string') { m.mes = item.message; if (Array.isArray(m.swipes)) m.swipes[m.swipe_id ?? 0] = item.message; }
-        if (item.name) m.name = item.name;
-        if (item.role) { m.is_user = item.role === 'user'; if (item.role === 'system') { m.extra = m.extra || {}; m.extra.type = 'narrator'; } }
-        if (typeof item.is_hidden === 'boolean') m.is_system = item.is_hidden;
-    }
-    persistChat();
-    try { c().printMessages?.(); } catch { /* ignore */ }
-    return { ok: true, updated: list.length, channel: 'st-chat', refresh };
-}
-
-export async function createMessage({ role = 'user', text = '', name, hidden = false, at, data, extra } = {}) {
-    const total = c().chat?.length ?? 0;
-    let insertBefore = total;
-    if (at !== undefined && at !== null && at !== '') {
-        insertBefore = at === 'end' ? total : Math.max(0, Math.min(total, Number(at)));
-    }
-    if (thApi()?.createChatMessages) {
-        const payload = { role, message: String(text ?? ''), ...(name ? { name } : {}), ...(hidden ? { is_hidden: true } : {}) };
-        if (data && typeof data === 'object') payload.data = data;
-        if (extra && typeof extra === 'object') payload.extra = extra;
-        const ok = await thSoft('createChatMessages', [[payload], { insert_at: insertBefore, refresh: 'affected' }]);
-        if (ok !== null) return { ok: true, inserted_at: insertBefore, total: c().chat.length, channel: 'tavern_helper', message: describeMessage(insertBefore) };
-    }
+export function createMessage({ role = 'user', text = '', name, hidden = false, at } = {}) {
     const p = participants();
     const message = {
         name: name || (role === 'user' ? p.user : role === 'system' ? 'system' : p.char),
@@ -268,9 +185,12 @@ export async function createMessage({ role = 'user', text = '', name, hidden = f
         is_system: !!hidden,
         mes: String(text ?? ''),
         ...(role === 'system' ? { extra: { type: 'narrator' } } : {}),
-        ...(data ? { variables: [data] } : {}),
-        ...(extra ? { extra } : {}),
     };
+    const total = c().chat?.length ?? 0;
+    let insertBefore = total;
+    if (at !== undefined && at !== null && at !== '') {
+        insertBefore = at === 'end' ? total : Math.max(0, Math.min(total, Number(at)));
+    }
     c().chat.splice(insertBefore, 0, message);
     if (insertBefore === total && typeof c().addOneMessage === 'function') {
         try { c().addOneMessage(message, { scroll: true }); } catch { /* ignore */ }
@@ -278,33 +198,20 @@ export async function createMessage({ role = 'user', text = '', name, hidden = f
         persistChat();
         try { c().printMessages?.(); } catch { /* ignore */ }
     }
-    return { ok: true, inserted_at: insertBefore, total: c().chat.length, channel: 'st-chat', message: describeMessage(insertBefore) };
+    return { ok: true, inserted_at: insertBefore, total: c().chat.length, message: describeMessage(insertBefore) };
 }
 
-/** 删楼层：优先 TH deleteChatMessages（结构变更安全 + 事件）；退回官方 deleteMessage，最后才 splice */
-export async function deleteMessages({ id, ids, count = 1 } = {}) {
-    const total = c().chat?.length ?? 0;
+export function deleteMessages({ id, ids, count = 1 }) {
     let targets = [];
     if (Array.isArray(ids) && ids.length) targets = ids.map(x => indexOfId(x));
     else targets = Array.from({ length: Math.max(1, Number(count) || 1) }, (_, k) => indexOfId(id) + k)
-        .filter(i => i >= 0 && i < total);
+        .filter(i => i < (c().chat?.length ?? 0));
     targets = [...new Set(targets)].sort((a, b) => b - a);
-    if (!targets.length) return { ok: false, reason: '没有可删的楼层' };
-    const removed = targets.map(i => ({ id: i, text: (c().chat[i]?.mes || '').slice(0, 100) })).reverse();
-    if (thApi()?.deleteChatMessages) {
-        const ok = await thSoft('deleteChatMessages', [targets.slice().sort((a, b) => a - b), { refresh: 'affected' }]);
-        if (ok !== null) return { ok: true, removed, total: c().chat.length, channel: 'tavern_helper' };
-    }
-    if (typeof c().deleteMessage === 'function') {
-        try {
-            for (const i of targets) await c().deleteMessage(i);
-            return { ok: true, removed, total: c().chat.length, channel: 'st-deleteMessage' };
-        } catch { /* 落到 splice */ }
-    }
+    const removed = targets.map(i => ({ id: i, text: (c().chat[i]?.mes || '').slice(0, 100) }));
     for (const i of targets) c().chat.splice(i, 1);
     persistChat();
     try { c().printMessages?.(); } catch { /* ignore */ }
-    return { ok: true, removed, total: c().chat.length, channel: 'st-chat' };
+    return { ok: true, removed, total: c().chat.length };
 }
 
 export async function swipeMessage({ id, dir = 'right', index } = {}) {

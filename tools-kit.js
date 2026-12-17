@@ -3,7 +3,6 @@ import { CATALOG, reg } from './v20-catalog-a.js';
 import { planOps } from './v20-plan.js';
 import { opsApply } from './v20-apply.js';
 import { writeCardExtensions } from './adv-lib-card.js';
-import { readScripts, writeScripts } from './adv-lib-scripts.js';
 
 /**
  * 成套写卡（write kit）
@@ -322,8 +321,7 @@ export const TOOLS = [
         run: async a => {
             const card = cardOf(a.card);
             if (!card) throw new Error('拿不到角色卡：先打开一张卡');
-            // 读：走 adv-lib-scripts（当前卡会从 JSR 的 script store 读，避免读到过期的 extension 字段）
-            const tree = JSON.parse(JSON.stringify(await readScripts({ scope: 'character', character: card.avatar })));
+            const tree = JSON.parse(JSON.stringify(scriptTree(card)));
             const action = String(a.action || 'list');
 
             const walk = (nodes, parent) => {
@@ -416,8 +414,14 @@ export const TOOLS = [
                 throw new Error(`action 只能是 list / create / move / remove，收到 ${action}`);
             }
 
-            // v1.50：与 script.upsert 同一条通道（当前卡走 JSR replaceScriptTrees，其余卡走写卡通道）
-            const w = await writeScripts({ scope: 'character', character: card.avatar }, tree);
+            // v1.30：与 script.upsert 同一条通道（edit-attribute → merge → TavernHelper）
+            const w = await writeCardExtensions(card.avatar, ext => {
+                const th = (ext.tavern_helper = ext.tavern_helper || {});
+                th.scripts = tree;
+                if (!th.variables || typeof th.variables !== 'object') th.variables = {};
+                return ext;
+            });
+            c().saveSettingsDebounced?.();
             return { ok: true, action, tree: layout(), scripts: flatten(tree).length, channel: w.channel };
         },
     },

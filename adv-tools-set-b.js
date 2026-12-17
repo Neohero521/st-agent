@@ -36,25 +36,14 @@ export const ADV_TOOLS_B = [
     },
     {
         name: 'script.list', kind: 'read',
-        desc: '列出「酒馆助手」脚本树（文件夹层级 + 每个脚本 id / 按钮 / 字符数 + 该作用域总闸是否打开）。scope 支持 global / preset / character / worldbook；世界书脚本存在 JSR 的绑定条目里，这里能直接读。',
-        params: {
-            scope: 'global / preset / character / worldbook，默认 global',
-            character: 'string 可选，头像或角色名（scope=character，默认当前卡）',
-            preset: 'string 可选，预设名（scope=preset，默认当前）',
-            worldbook: 'string 必填（scope=worldbook）',
-            contentLimit: 'number 可选，给每个脚本带上前 N 个字符预览',
-        },
-        run: a => listScripts({ ...a, contentLimit: Number(a.contentLimit) || 0 }),
+        desc: '列出「酒馆助手」里的脚本 / 前端卡 / 文件夹（含文件夹内脚本，需安装 JS-Slash-Runner 4.x）。',
+        params: { scope: 'global / preset / character，默认 global' },
+        run: a => listScripts(a),
     },
     {
         name: 'script.set', kind: 'write',
-        desc: '在「酒馆助手」里新建/更新一个脚本（code 为完整 JS 源码，可实现任意酒馆改造）。等价于 script.upsert；保留原 id 与未给出的字段，默认打开作用域总闸。',
-        params: {
-            name: '脚本名', code: 'JS 源码', enabled: '是否启用，默认 true',
-            scope: 'global / preset / character / worldbook，默认 global',
-            character: 'string 可选（scope=character）', preset: 'string 可选', worldbook: 'string 可选',
-            folder: 'string 可选，文件夹路径',
-        },
+        desc: '在「酒馆助手」里新建/更新一个脚本（code 为完整 JS 源码，可实现任意酒馆改造）。',
+        params: { name: '脚本名', code: 'JS 源码', enabled: '是否启用' },
         run: a => setScript(a),
     },
     /* ---------- v1.2 ---------- */
