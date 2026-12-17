@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.54.0**（双端控制层 + 聊天内工具零污染 + 写卡双模式 + 设计整修 + 预设读取补全 + 输出质量）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.54.1**（双端控制层 + 聊天内工具零污染 + 写卡双模式 + 设计整修 + 预设读取补全 + 输出质量 + 全仓审计）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -155,6 +155,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.54.1** 全仓深度审计：修 3 个真 bug —— ① JSR 每个增量会同时发 `js_stream_token_received_fully`（全文）与 `_incrementally`（增量），旧版两个都累加，正文被拼成「全文+增量」的重复错位（「牛头不对马嘴」的直接来源），现在 fully 覆盖、incrementally 只在没收到 fully 时兜底；② 看门狗原来只在挂上事件总线时启动，`stream=false` 挂起会永久卡住，现在无条件超时中止；③ 截断判定单凭「估算 ≥ 95% 上限」就续写，而 `estimateTokens` 对中文按 1.3 token/字高估，写完的长回复会被误续成两份，现在这一档必须同时「结尾不是收句标点」。另剪断 `adv-tools-v22 ↔ tools ↔ index-prompt` 的循环依赖（92 个模块逐个 import 原 23 个 TDZ 失败 → 0）。新增 `tests/truncation.test.mjs`，npm test 106 项 105 pass / 1 skip。详见 [`docs/v1.54.1-deep-audit.md`](docs/v1.54.1-deep-audit.md)。
 - **v1.54** 写卡输出质量（照 Au-角色创作台 5.9 重做生成层）：`gen.author` 默认注入「写卡模式说明」护栏（in_chat 深度 0，把角色扮演拉回写卡，不再答非所问）；一律流式并监听 `js_stream_token_*` 兜底空返回（修「明明有输出却显示无内容」）；剥 ` thinking` 段；空正文按「有思考 / 什么都没收到」给可操作诊断；120s 静默看门狗主动 `stopGenerationById`；删掉工具层 8000 字硬截断，改标 `truncated` 并给调大「最大回复长度」的提示；新增 `maxTokens` 走 `custom_api.max_tokens` 放量。详见 [`docs/v1.54-output-quality.md`](docs/v1.54-output-quality.md)。
 - **v1.53** 预设读取补全：`preset.prompts` 默认回正文全文（旧版默认只给前 80 字）、`settings` 全量；新增 `preset.get` 整份快照（`raw=true` 附酒馆原始 JSON）；系统提示的「读用户预设」不再按 `system_prompt` 过滤——预设里写成「插入到聊天中（in_chat）」的破限 / nudge / 作者注以前被整段丢掉，现在全部收下并按位置排序标注，总量由新设置项 `presetCharLimit` 控制，**默认 0 = 全文不截断、每次请求都带完整预设**（v1.53.1），预设特别长再填正数封顶。详见 [`docs/v1.53-preset-read.md`](docs/v1.53-preset-read.md)。
 - **v1.52** 视觉整修：一套设计系统（`--sta-gold-*` / `--sta-r-*` / `--sta-shadow-*` / 等宽数字）统一面板、气泡、抽屉与空态；新增品牌字标与星盘主视觉两件资产（CSS 背景引用，`assets/`）；空态改三段式、抽屉分五组、开关改纯 CSS 胶囊、工具行改等宽名 + 状态色左轨。详见 [`docs/v1.52-design.md`](docs/v1.52-design.md)。

@@ -27,8 +27,11 @@ import { planEntry, entryBody, deriveEntryKeys, inferEntryConfig, NONMVU_ENTRY_K
 import { SCRIPT_RUNTIME_SPEC, scriptTemplate, SCRIPT_TEMPLATE_KINDS } from './adv-lib-script-spec.js';
 import { auditCardPack, auditInitVar, auditSchema } from './adv-lib-card-audit.js';
 import { auditPlayState, fixPlayState } from './adv-lib-play-doctor.js';
-import { listSpill, readSpill, setTodos, listSessionsBrief, snapshotSession, usageOf } from './index-sessions.js';
-import { getGoal, changeGoal } from './index-goal.js';
+// v1.54.1：这两组改成惰性 import。index-sessions → index-boot → index-prompt → tools.js 是一条环，
+// 静态 import 会让「先加载 adv-tools-v22」的入口撞上 TOOLS_V22 未初始化的 TDZ 崩（真实酒馆里
+// 入口永远是 index.js 所以没炸，但任何测试/工具先摸 v22 就会炸）。惰性 import 把环剪断。
+const sessionsApi = () => import('./index-sessions.js');
+const goalApi = () => import('./index-goal.js');
 
 /* ------------------------------ 固定模板 ------------------------------ */
 
@@ -2000,7 +2003,7 @@ export const TOOLS = [
             todos: 'array 必填，每次都是完整列表：[{ content: "…", status: "pending" }]',
         },
         run: async a => {
-            const counts = setTodos(a.todos, { allowParallelInProgress: true });
+            const counts = (await sessionsApi()).setTodos(a.todos, { allowParallelInProgress: true });
             return `Updated todo list: ${counts.pending} pending, ${counts.inProgress} in progress, ${counts.completed} completed.`;
         },
     },
@@ -2009,7 +2012,7 @@ export const TOOLS = [
         kind: 'read',
         desc: '读本会话当前目标：objective、phase（active / paused / blocked / complete）、revision、Round 进度与 blocker。只存状态、不调度工作。',
         params: {},
-        run: async () => ({ goal: getGoal() }),
+        run: async () => ({ goal: (await goalApi()).getGoal() }),
     },
     {
         name: 'goal.create',
@@ -2019,7 +2022,7 @@ export const TOOLS = [
             objective: 'string 必填，要达成什么，一句话',
             maxGoalRounds: 'number 可选，Round 上限，默认 256',
         },
-        run: async a => changeGoal('create', { objective: a.objective, maxGoalRounds: a.maxGoalRounds }),
+        run: async a => (await goalApi()).changeGoal('create', { objective: a.objective, maxGoalRounds: a.maxGoalRounds }),
     },
     {
         name: 'goal.update',
@@ -2034,7 +2037,7 @@ export const TOOLS = [
             blockerNote: 'string 可选，block 的人话说明',
         },
         run: async a => {
-            const goal = changeGoal(a.action, {
+            const goal = (await goalApi()).changeGoal(a.action, {
                 revision: a.revision,
                 objective: a.objective,
                 maxGoalRounds: a.maxGoalRounds,
@@ -2049,7 +2052,7 @@ export const TOOLS = [
         kind: 'read',
         desc: '列出本插件的会话（id / 标题 / 条数 / token / 是否已压缩 / 最后更新），当前会话标 active。跨会话接活时先用它找目标，再用 session.peek 取有界快照。',
         params: {},
-        run: async () => ({ items: listSessionsBrief() }),
+        run: async () => ({ items: (await sessionsApi()).listSessionsBrief() }),
     },
     {
         name: 'session.peek',
@@ -2057,7 +2060,7 @@ export const TOOLS = [
         desc: '读另一个会话的有界只读快照（任务与结论，上限 chars 字，默认 1200，最多 4000），用来接上「上次写到哪」而不是重放整段历史。省略 id 就是当前会话。',
         params: { id: 'string 可选，会话 id（session.list 里拿）', chars: 'number 可选，快照字符上限，默认 1200' },
         run: async a => {
-            const snap = snapshotSession(a.id, a.chars);
+            const snap = (await sessionsApi()).snapshotSession(a.id, a.chars);
             if (!snap) throw new Error('没有这个会话');
             return snap;
         },
@@ -2067,14 +2070,14 @@ export const TOOLS = [
         kind: 'read',
         desc: '看当前会话的上下文占用：system / 对话各多少 token、检查点多少、压缩阈值多少、是否已压缩。口径是 CJK 一字≈1 token（DSH 的 4 字符/token 对中文会低估到压缩来不及）。',
         params: { id: 'string 可选，会话 id，默认当前' },
-        run: async a => usageOf(a.id),
+        run: async a => (await sessionsApi()).usageOf(a.id),
     },
     {
         name: 'spill.list',
         kind: 'read',
         desc: '列出本会话里因过大被 spill 的工具结果（id / 工具名 / 原长 / 预览）。上下文里只放了修剪版（头 4096 + 尾 1024）时，用它能确认完整原文还在、并拿到 id。',
         params: {},
-        run: async () => ({ ok: true, items: listSpill() }),
+        run: async () => ({ ok: true, items: (await sessionsApi()).listSpill() }),
     },
     {
         name: 'spill.read',
@@ -2087,7 +2090,7 @@ export const TOOLS = [
         },
         run: async a => {
             if (!a.id) throw new Error('spill.read 需要 id');
-            const r = readSpill(null, String(a.id), a.offset, a.limit);
+            const r = (await sessionsApi()).readSpill(null, String(a.id), a.offset, a.limit);
             if (!r) throw new Error(`没有 spill #${a.id}（可能已被更新的 spill 淘汰，或不属于当前会话）`);
             return r;
         },

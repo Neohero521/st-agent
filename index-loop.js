@@ -454,10 +454,16 @@ export function detectTruncation(text, maxTokens) {
     if (fences % 2 === 1) return { truncated: true, reason: '代码块未闭合' };
 
     // ④ 顶到上限 / 结尾悬挂
+    //    v1.54.1：estimateTokens 对中文按 1.3 token/字**高估**（主流分词器约 0.6–1），
+    //    旧版只看「估算 ≥ 95% 上限」就判截断，正常写完的 6000 字长回复会被误判，
+    //    于是自动续写又让模型「接着写」，用户看到的就是同一段话被续出第二份、前后不搭。
+    //    现在这一档必须同时满足「结尾不是收句标点」，写完的回复不再被误续。
     const budget = Number(maxTokens) || 0;
     if (budget > 0) {
         const est = estimateTokens(full);
-        if (est >= budget * 0.95) return { truncated: true, reason: `顶到 ${budget} token 上限` };
+        const tailChar = full.trimEnd().slice(-1);
+        const endsCleanly = !!tailChar && SENTENCE_END.includes(tailChar);
+        if (est >= budget * 0.95 && !endsCleanly) return { truncated: true, reason: `顶到 ${budget} token 上限` };
         if (est >= budget * 0.6 && DANGLING_TAIL.test(full.trimEnd())) {
             return { truncated: true, reason: '结尾悬挂' };
         }

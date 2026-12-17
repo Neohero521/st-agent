@@ -240,22 +240,25 @@ export async function authorGenerate({
     }
 
     const bus = config.should_stream ? eventBus() : null;
-    let streamed = '';
+    let fullText = '';      // fully 事件：当前完整正文（权威）
+    let deltaText = '';     // incrementally 事件：本次增量（只在没有 fully 时兜底）
     let reasoningChars = 0;
     let lastEventAt = Date.now();
     const subs = [];
     if (bus) {
         const mine = id => !id || String(id) === gid;
-        // fully 事件给的是「当前完整文本」，incrementally 给的是「本次增量」，两种都要接
+        // v1.54.1：JSR 的 responseGenerator.onProgressStreaming 每次增量会把 **两个**事件都发一遍
+        // （fully = 当前全文，incrementally = 本次新增）。旧版两个都累加，等于「全文 + 增量」拼起来，
+        // 正文立刻变成重复+错位的乱码。现在 fully 优先只覆盖，incrementally 只在没收到过 fully 时累加。
         const onFully = (text, id) => {
             if (!mine(id) || typeof text !== 'string') return;
             lastEventAt = Date.now();
-            streamed = text;
+            fullText = text;
         };
         const onDelta = (text, id) => {
             if (!mine(id) || typeof text !== 'string') return;
             lastEventAt = Date.now();
-            streamed += text;
+            if (!fullText) deltaText += text;
         };
         const onReasoning = (text, id) => {
             if (!mine(id) || typeof text !== 'string') return;
@@ -275,18 +278,17 @@ export async function authorGenerate({
     let timedOut = false;
     let cancelReject = null;
     // 超时必须能把 await 打断：JSR 的 generate() 在没有响应时不会自己 reject（旧版会一直挂着）
+    // v1.54.1：看门狗不再依赖 bus——stream=false 时也要有超时，否则一旦接口挂起就永久卡住。
     const cancelled = new Promise((_, reject) => { cancelReject = reject; });
-    if (bus) {
-        timer = setInterval(() => {
-            if (timedOut) return;
-            if (Date.now() - lastEventAt >= limitMs) {
-                timedOut = true;
-                try { api.stopGenerationById?.(gid); } catch { /* ignore */ }
-                try { api.stopAllGeneration?.(); } catch { /* ignore */ }
-                cancelReject?.(new Error('timeout'));
-            }
-        }, 250);
-    }
+    timer = setInterval(() => {
+        if (timedOut) return;
+        if (Date.now() - lastEventAt >= limitMs) {
+            timedOut = true;
+            try { api.stopGenerationById?.(gid); } catch { /* ignore */ }
+            try { api.stopAllGeneration?.(); } catch { /* ignore */ }
+            cancelReject?.(new Error('timeout'));
+        }
+    }, 250);
 
     let raw;
     const call = Promise.resolve(api[fnName](config));
@@ -295,16 +297,17 @@ export async function authorGenerate({
         raw = await Promise.race([call, cancelled]);
     } catch (err) {
         if (!timedOut) throw err;
-        const got = stripThinking(streamed).text.trim();
+        const got = stripThinking(fullText || deltaText).text.trim();
         throw new Error(`连续 ${Math.round(limitMs / 1000)} 秒没收到有效响应，已中止本次生成${got ? `（已收到 ${got.length} 字，可调大 timeout 重试）` : ''}。`);
     } finally {
         if (timer) clearInterval(timer);
         if (bus) for (const [evt, fn] of subs) { try { bus.removeListener(evt, fn); } catch { /* ignore */ } }
     }
 
-    const direct = stripThinking(normalizeGenResult(raw)).text.trim();
-    const text = direct || stripThinking(streamed).text.trim();
-    const reasoning = reasoningChars || stripThinking(normalizeGenResult(raw)).thinking.length;
+    const fromReturn = stripThinking(normalizeGenResult(raw));
+    const direct = fromReturn.text.trim();
+    const text = direct || stripThinking(fullText || deltaText).text.trim();
+    const reasoning = reasoningChars || fromReturn.thinking.length;
     if (!text) throw new Error(emptyBodyMessage({ reasoningChars: reasoning, mode: m }));
 
     const truncated = looksTruncated(text);

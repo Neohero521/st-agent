@@ -54,6 +54,14 @@ globalThis.TavernHelper = {
             emit('js_stream_token_received_incrementally', '后半句。', config.generation_id);
             return { message: '' };
         }
+        if (behavior === 'both-events') {
+            // 真实 JSR：responseGenerator 每来一个增量都会同时发 fully（全文）与 incrementally（增量）
+            emit('js_stream_token_received_fully', '前半句，', config.generation_id);
+            emit('js_stream_token_received_incrementally', '前半句，', config.generation_id);
+            emit('js_stream_token_received_fully', '前半句，后半句。', config.generation_id);
+            emit('js_stream_token_received_incrementally', '后半句。', config.generation_id);
+            return { message: '' };
+        }
         if (behavior === 'reasoning-only') {
             emit('js_reasoning_token_received_fully', '想了很久'.repeat(50), config.generation_id);
             return { message: '', reasoning: '想了很久' };
@@ -95,6 +103,25 @@ test('流式兜底：返回空 message，但流里有正文 → 用流', async (
     assert.equal(r.text, '前半句，后半句。');
     assert.equal(r.streamed, true);
     assert.equal(r.truncated, false);
+});
+
+test('fully + incrementally 同时到：正文不能重复拼接（v1.54.1）', async () => {
+    behavior = 'both-events';
+    const r = await genmode.authorGenerate({ mode: 'preset', input: '写开场' });
+    behavior = 'normal';
+    assert.equal(r.text, '前半句，后半句。');
+    assert.equal(r.chars, 8);
+});
+
+test('非流式也要有看门狗：stream=false 挂起仍会超时中止（v1.54.1）', async () => {
+    behavior = 'hang';
+    calls.length = 0;
+    await assert.rejects(
+        () => genmode.authorGenerate({ mode: 'preset', input: '写开场', stream: false, timeoutSec: 1 }),
+        /1 秒没收到有效响应/,
+    );
+    assert.ok(calls.some(c => c && c.stop), '非流式路径也应调用 stopGenerationById');
+    behavior = 'normal';
 });
 
 test('只有思考没有正文：给可操作诊断而不是空字符串', async () => {
