@@ -123,7 +123,7 @@ export function buildPanel() {
                     <input class="sta-batch-confirm" type="checkbox" />
                 </label>
                 <label class="sta-field sta-switch">
-                    <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的 244 个工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。">聊天模型可调 Agent 工具</span>
+                    <span>聊天内注册工具</span>
                     <input class="sta-register-tools" type="checkbox" />
                 </label>
                 <div class="sta-hint">模型：默认用酒馆「API 连接」里的当前配置，不需要另建连接。<br>能力：<span class="sta-bridge-state">检测中…</span></div>

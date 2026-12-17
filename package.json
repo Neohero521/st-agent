@@ -1,6 +1,6 @@
 {
   "name": "st-agent-extension",
-  "version": "1.50.1",
+  "version": "1.47.0",
   "private": true,
   "type": "module",
   "description": "SillyTavern st-agent 扩展。ST 运行时以 manifest.json 为准；本 package.json 仅用于 node:test 测试基建。",
