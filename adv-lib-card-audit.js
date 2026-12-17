@@ -345,6 +345,22 @@ export function auditStatusBar(repl, initText) {
     if (!/getAllVariables|getVariables/.test(s)) {
         notes.push('状态栏没有走 getAllVariables：只能硬读固定键，改字段名就整块空白');
     }
+    // 写卡器 3.1.63：try/catch 包裹的 getVariables({type:'message'}) 作楼层快照 + getAllVariables 回退是合法写法；
+    // 只有「裸用且无 catch / 无 getAllVariables 回退」才判 problem。
+    const msgRead = /getVariables\s*\(\s*\{\s*type\s*:\s*['"]message['"]\s*\}\s*\)/.test(s);
+    if (msgRead) {
+        const safeSnapshot = /catch\s*\(/.test(s) && /getAllVariables\s*\(/.test(s);
+        if (safeSnapshot) {
+            notes.push('用了 getVariables({type:\'message\'}) 楼层快照：已被 try/catch 包裹且有 getAllVariables 回退，符合写卡器 3.1.63 写法（历史楼层保留快照、仅最新楼层监听更新）');
+        } else {
+            problems.push('状态栏裸用 getVariables({type:\'message\'}) 且没有 try/catch + getAllVariables 回退：酒馆助手 iframe 里这个全局不保证存在，取值失败会落到兜底、面板显示默认值');
+            fixes.push('照抄写卡器 3.1.63：try { _floorVars = getVariables({type:"message"}); } catch(e){ _floorVars=null; } 渲染时 _floorVars 有键才用，否则 getAllVariables()');
+        }
+    }
+    // 楼层守卫：监听了 VARIABLE_UPDATE_ENDED 但没有「仅最新楼层」守卫时，一次更新会刷新全部历史楼层（写卡器 3.1.40/42 修复）
+    if (/VARIABLE_UPDATE_ENDED/.test(s) && !/_cwIsLatestStatusMessage|getMessageId\s*\(/.test(s)) {
+        notes.push('监听了 VARIABLE_UPDATE_ENDED 但没有楼层守卫：一次变量更新会刷新全部历史楼层状态栏；建议加 _cwIsLatestStatusMessage()，仅最新 assistant 楼层监听，历史楼层只渲染本楼快照');
+    }
     if (!/^(\s*)```html/.test(s) && !/<!DOCTYPE/i.test(s)) {
         notes.push('状态栏 replaceString 既没有 ```html 围栏也没有 <!DOCTYPE html>：酒馆助手可能不建 iframe');
     }
@@ -452,13 +468,14 @@ export function auditCardPack(pack, opts = {}) {
         fixes.push('用 mvu.schema 写入 zod schema');
     }
 
-    // ── v1.40：提示词侧 + 运行侧四条硬判据（这几项错了，卡"装得上"但玩起来不输出变量 / 状态栏不亮）──
+    // ── v1.40：提示词侧 + 运行侧硬判据（这几项错了，卡"装得上"但玩起来不输出变量 / 状态栏不亮）──
+    // 开场白占位符：写卡器 3.1.40/42 起仅 warn 不阻断，且不依赖 InitVar 条目存在（无 InitVar 的卡也要提醒）
+    const fm = String(data.first_mes || '');
+    if (!/<StatusPlaceHolderImpl\s*\/>/.test(fm)) {
+        notes.push('[card] 开场白里没有 <StatusPlaceHolderImpl/>：首轮回复前状态栏可能空白（写卡器保存卡时会自动补在末尾；仅提醒，不阻断）');
+        fixes.push('建议在 data.first_mes 末尾追加 <StatusPlaceHolderImpl/>，每个 alternate_greetings 也建议追加（不强制）');
+    }
     if (initEntry) {
-        const fm = String(data.first_mes || '');
-        if (!/<StatusPlaceHolderImpl\s*\/>/.test(fm)) {
-            problems.push('[card] 开场白里没有 <StatusPlaceHolderImpl/>：第一次回复之前状态栏整块空白（写卡器保存卡时会自动补在末尾）');
-            fixes.push('在 data.first_mes 末尾追加 <StatusPlaceHolderImpl/>，每个 alternate_greetings 也要追加');
-        }
         const ruleEntry = entries.find(e => /变量更新规则/.test(String(e.comment || '')));
         if (ruleEntry) {
             const keys = Array.isArray(ruleEntry.keys) ? ruleEntry.keys : [];
@@ -467,24 +484,21 @@ export function auditCardPack(pack, opts = {}) {
                 fixes.push('把「变量更新规则」改成 constant=true、selective=false（写卡器模板 meta 就是这样）');
             }
         }
-        if (sbRegex) {
-            const html = String(sbRegex.replaceString || '');
-            if (/setInterval\s*\(/.test(html)) {
-                problems.push('[statusbar] 状态栏脚本里有 setInterval 定时重绘：每 1.5 秒重算一次，游玩越久越卡（写卡器模板只靠事件驱动）');
-                fixes.push('删掉 setInterval，改成只监听 VARIABLE_UPDATE_ENDED / MESSAGE_UPDATED 后 render 一次');
-            }
-            if (/MutationObserver/.test(html)) {
-                problems.push('[statusbar] 状态栏挂了 MutationObserver 观察 document.body：render 改 DOM 又会触发观察，150ms 一次自激重绘，这是典型的「玩着玩着就卡」');
-                fixes.push('删掉 MutationObserver，只保留事件驱动 + 初始化时渲染一次');
-            }
-            // 只报 getVariables({type:'message'})：_.get 本身是合法写法（陈天爱就常写 _.get(getAllVariables(), p)）
-            if (/getVariables\s*\(\s*\{\s*type\s*:\s*['"]message['"]\s*\}\s*\)/.test(html)) {
-                problems.push('[statusbar] 状态栏用 getVariables({type:\'message\'}) 直接读楼层变量：酒馆助手 iframe 里这个全局不保证存在，取值一路失败落到兜底，面板显示成默认值');
-                fixes.push('改成 waitGlobalInitialized(\'Mvu\') 之后用 getAllVariables() 取值（写卡器模板的写法）');
-            }
-            if (/fonts\.googleapis\.com/.test(html)) {
-                notes.push('[statusbar] 状态栏里引了 Google Fonts：国内常年超时，会拖慢首屏（建议换系统字体栈）');
-            }
+    }
+    // 状态栏运行侧判据不依赖 InitVar 条目存在（无 InitVar 的卡也要查 setInterval/自激重绘/外部字体）；
+    // message 楼层快照与楼层守卫判据已下沉到 auditStatusBar()（sb 结果聚合进 levels.statusbar）。
+    if (sbRegex) {
+        const html = String(sbRegex.replaceString || '');
+        if (/setInterval\s*\(/.test(html)) {
+            problems.push('[statusbar] 状态栏脚本里有 setInterval 定时重绘：每 1.5 秒重算一次，游玩越久越卡（写卡器模板只靠事件驱动）');
+            fixes.push('删掉 setInterval，改成只监听 VARIABLE_UPDATE_ENDED / MESSAGE_UPDATED 后 render 一次');
+        }
+        if (/MutationObserver/.test(html)) {
+            problems.push('[statusbar] 状态栏挂了 MutationObserver 观察 document.body：render 改 DOM 又会触发观察，150ms 一次自激重绘，这是典型的「玩着玩着就卡」');
+            fixes.push('删掉 MutationObserver，只保留事件驱动 + 初始化时渲染一次');
+        }
+        if (/fonts\.googleapis\.com/.test(html)) {
+            notes.push('[statusbar] 状态栏里引了 Google Fonts：国内常年超时，会拖慢首屏（建议换系统字体栈）');
         }
     }
     const stats = {

@@ -238,11 +238,26 @@ function statusBarHtml(chars, style) {
         '    box.appendChild(el);',
         '  });',
         '}',
+        'function _cwIsLatestStatusMessage() {',
+        '  try {',
+        '    var mid = (typeof getMessageId === "function") ? getMessageId() : null;',
+        '    if (mid === null || mid === undefined) return true;',
+        '    var msgs = (typeof getChatMessages === "function") ? getChatMessages(-1) : null;',
+        '    if (!msgs || !msgs.length) return true;',
+        '    var last = msgs[msgs.length - 1];',
+        '    var lastId = last && (last.message_id !== undefined ? last.message_id : last.id);',
+        '    if (lastId === undefined || lastId === null) return true;',
+        '    return String(mid) === String(lastId);',
+        '  } catch (e) { return true; }',
+        '}',
         'async function init() {',
         '  await waitGlobalInitialized("Mvu");',
-        '  await waitUntil(function () { return _.has(getVariables({ type: "message" }), "stat_data"); });',
-        '  render();',
-        '  eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, function (v) { render(v); });',
+        '  var _floorVars = null;',
+        '  try { _floorVars = getVariables({ type: "message" }); } catch (e) { _floorVars = null; }',
+        '  render(_floorVars && Object.keys(_floorVars).length ? _floorVars : undefined);',
+        '  if (_cwIsLatestStatusMessage()) {',
+        '    eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, function (v) { render(v); });',
+        '  }',
         '}',
         '$(errorCatched(init));',
         '</script>',
@@ -389,6 +404,11 @@ function findEntry(list, comment) {
 async function writeEntry(book, comment, content, cfg) {
     const got = await getEntries({ name: book, limit: 500 });
     const hit = findEntry(got.entries || [], comment);
+    // 写卡器 3.1.63「同名非空只补缺不覆盖」：merge=true 且目标条目已有非空正文时跳过，保护用户手改；
+    // 默认 merge=false 仍按本次生成覆盖（mvu.build 显式重生成场景）。
+    if (cfg && cfg.merge && hit && String(hit.content || '').trim()) {
+        return { ok: true, uid: hit.uid, skipped: true, reason: 'exists-nonempty', comment };
+    }
     const args = {
         name: book,
         comment,
@@ -575,6 +595,7 @@ export const TOOLS = [
             update_rule: 'string 可选，AI 创作的变量更新规则 YAML',
             raw_rule: 'boolean 可选，true 用写卡器逐字模板（只有 type/range/check）；默认 false = 模板 + 输出契约段（<UpdateVariable> / 绝对路径 / _ 与 $ 禁改 / delta 语义）。沈曼卿那种「只列字段结构」就是契约段缺失，模型不输出更新块',
             status_bar: 'string 可选，状态栏 HTML（读 stat_data 用 getvar）',
+            merge: 'boolean 可选，true=同名条目已有非空正文时跳过不覆盖（写卡器建卡/绑书「只补缺」安全策略，保护用户手改）；默认 false=按本次生成覆盖重写',
         },
         run: async a => {
             const book = a.book;
@@ -610,10 +631,11 @@ export const TOOLS = [
             for (const spec of MVU_SPEC) {
                 const name = normalizeEntryComment(spec.comment) || spec.comment;
                 const content = contents[name];
-                const out = await writeEntry(book, name, content, spec);
-                done.push({ comment: name, uid: out.uid, enabled: spec.enabled, position: spec.position, depth: spec.depth, order: spec.order, chars: String(content).length });
+                const out = await writeEntry(book, name, content, Object.assign({}, spec, { merge: a.merge === true }));
+                done.push({ comment: name, uid: out.uid, skipped: !!out.skipped, enabled: spec.enabled, position: spec.position, depth: spec.depth, order: spec.order, chars: String(content).length });
             }
-            return { ok: true, book, written: done.length, entries: done, status_bar_html_bytes: bar.length, note: '状态栏 HTML 不进条目（教科书卡只有「<状态栏>占位符提醒」，HTML 走正则 replaceString）：直接调 mvu.statusbar 写正则；不生效时先跑 mvu.doctor 看卡里有没有本体 bundle 脚本和 schema 脚本（不需要装扩展）' };
+            const skippedCount = done.filter(d => d.skipped).length;
+            return { ok: true, book, written: done.length, skipped: skippedCount, entries: done, status_bar_html_bytes: bar.length, merge: a.merge === true, note: '状态栏 HTML 不进条目（教科书卡只有「<状态栏>占位符提醒」，HTML 走正则 replaceString）：直接调 mvu.statusbar 写正则；不生效时先跑 mvu.doctor 看卡里有没有本体 bundle 脚本和 schema 脚本（不需要装扩展）' + (skippedCount ? `；merge=true 跳过 ${skippedCount} 条已有非空正文的同名条目（只补缺不覆盖）` : '') };
         },
     },
     {

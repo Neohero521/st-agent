@@ -13,7 +13,86 @@
  */
 
 /** 写卡器 MVU_STATUS_BAR_TEMPLATE 原文（AI 按此结构填 body/style） */
-export const WC_STATUS_TEMPLATE = "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n  <style>\n  body {\n    margin: 0;\n    padding: 0;\n  }\n\n  /* 在这里根据用户要求的UI风格自由设计样式 */\n  </style>\n  <script type=\"module\">\n    function populateCharacterData(vars) {\n      const all_variables = vars || getAllVariables();\n\n      // 注意：所有变量路径必须以 'stat_data.' 开头\n\n      // 普通变量\n      const variable1 = _.get(all_variables, 'stat_data.xxx', 'N/A');\n      $('#id1').text(variable1);\n\n      // 数组类型变量（如背包、记忆列表）\n      const items = _.get(all_variables, 'stat_data.背包', []);\n      const html = items.map(i => `<li>${i}</li>`).join('');\n      $('#items-list').html(html);\n\n      // 对象类型变量（如NPCs）\n      const npcs = _.get(all_variables, 'stat_data.NPCs', {});\n      Object.entries(npcs).forEach(([name, data]) => {\n        const relation = _.get(data, '关系值', 0);\n        console.log(`${name}: 关系${relation}`);\n      });\n\n      // 嵌套对象（推荐使用可选链）\n      const user = _.get(all_variables, 'stat_data.用户信息', {});\n      const weapon = user.法宝?.本命法宝 || '无';\n      $('#weapon').text(weapon);\n\n      // ... 更多变量\n    }\n\n    async function init() {\n      await waitGlobalInitialized('Mvu');\n      await waitUntil(() => _.has(getVariables({type: 'message'}), 'stat_data'));\n      populateCharacterData();\n\n      // 监听变量更新事件，实现自动刷新（回调里直接用事件参数，不要再调 getAllVariables()）\n      eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, (variables) => {\n        populateCharacterData(variables);\n      });\n\n      $('.section-header').on('click', function () {\n        toggleSection($(this));\n      });\n    }\n\n    $(errorCatched(init));\n  </script>\n</head>\n<body>\n  <!-- 在这里根据用户要求的UI风格自由设计HTML结构 -->\n  <!-- 每个需要显示的变量必须有唯一的 id，在 populateCharacterData 中用 $('#id').text(value) 填充 -->\n</body>\n</html>";
+export const WC_STATUS_TEMPLATE = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <style>
+  body {
+    margin: 0;
+    padding: 0;
+  }
+
+  /* 在这里根据用户要求的UI风格自由设计样式 */
+  </style>
+  <script type="module">
+    function populateCharacterData(vars) {
+      const all_variables = vars || getAllVariables();
+
+      // 注意：所有变量路径必须以 'stat_data.' 开头
+
+      // 普通变量
+      const variable1 = _.get(all_variables, 'stat_data.xxx', 'N/A');
+      $('#id1').text(variable1);
+
+      // 数组类型变量（如背包、记忆列表）
+      const items = _.get(all_variables, 'stat_data.背包', []);
+      const html = items.map(i => \`<li>\${i}</li>\`).join('');
+      $('#items-list').html(html);
+
+      // 对象类型变量（如NPCs）
+      const npcs = _.get(all_variables, 'stat_data.NPCs', {});
+      Object.entries(npcs).forEach(([name, data]) => {
+        const relation = _.get(data, '关系值', 0);
+        console.log(\`\${name}: 关系\${relation}\`);
+      });
+
+      // 嵌套对象（推荐使用可选链）
+      const user = _.get(all_variables, 'stat_data.用户信息', {});
+      const weapon = user.法宝?.本命法宝 || '无';
+      $('#weapon').text(weapon);
+
+      // ... 更多变量
+    }
+
+    // 楼层守卫：仅最新 assistant 楼层实时监听全局变量更新；历史楼层只渲染本楼层快照，不随最新变量联动刷新
+    function _cwIsLatestStatusMessage() {
+      try {
+        var mid = (typeof getMessageId === "function") ? getMessageId() : null;
+        if (mid === null || mid === undefined) return true; // 取不到楼层上下文时回退原行为，保证最新楼层正常
+        var msgs = (typeof getChatMessages === "function") ? getChatMessages(-1) : null;
+        if (!msgs || !msgs.length) return true;
+        var last = msgs[msgs.length - 1];
+        var lastId = last && (last.message_id !== undefined ? last.message_id : last.id);
+        if (lastId === undefined || lastId === null) return true;
+        return String(mid) === String(lastId);
+      } catch (e) { return true; }
+    }
+    async function init() {
+      await waitGlobalInitialized('Mvu');
+      // 优先用当前楼层 message 变量渲染（楼层快照）；未挂载时回退全局变量
+      var _floorVars = null;
+      try { _floorVars = getVariables({type: "message"}); } catch (e) { _floorVars = null; }
+      populateCharacterData(_floorVars && Object.keys(_floorVars).length ? _floorVars : undefined);
+      // 仅最新楼层监听变量更新事件；历史楼层保持快照，避免一次更新刷新全部楼层状态栏
+      if (_cwIsLatestStatusMessage()) {
+        eventOn(Mvu.events.VARIABLE_UPDATE_ENDED, (variables) => {
+          populateCharacterData(variables);
+        });
+      }
+
+      $(".section-header").on("click", function () {
+        toggleSection($(this));
+      });
+    }
+
+    $(errorCatched(init));
+  </script>
+</head>
+<body>
+  <!-- 在这里根据用户要求的UI风格自由设计HTML结构 -->
+  <!-- 每个需要显示的变量必须有唯一的 id，在 populateCharacterData 中用 $('#id').text(value) 填充 -->
+</body>
+</html>`;
 
 /** 写卡器预览 mock（原文搬运，statData 为预览用假变量） */
 export function mockScript(statData) {
