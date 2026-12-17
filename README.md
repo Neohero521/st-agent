@@ -2,13 +2,15 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.11.0**（模块化重构版）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.50.0**（双端控制层）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+>
+> v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
 ---
 
 ## 能干什么
 
-工具总数 **164 个**（未装桥接 164 / 装桥接 173）。按域分组：
+工具总数 **244 个**（未装桥接 244 / 装桥接 253）。按域分组：
 
 | 域 | 典型工具 | 说明 |
 |---|---|---|
@@ -19,7 +21,8 @@
 | 注入 | `inject.set` `inject.clear` `inject.list` | 世界书条目注入位置的绑定与清理 |
 | 正则 | `regex.*` | 走官方落盘端点 `regex`，改完立即生效 |
 | 预设 / 人格 | `preset.*` `persona.*` | 读取与写入，支持列表枚举 |
-| 酒馆助手脚本 | `script.*` | 按 JSR 4.x 的 `content` / `id` 结构写，可列出脚本树 |
+| 酒馆助手脚本 | `script.*` `st.probe` `th.api` `th.call` | 四作用域（global / character / preset / worldbook）读写，自动开总闸；`st.probe` 给出版本与通道体检 |
+| 世界书绑定数据 | `world.export` `world.import` | 绑定条目（uid 1000001）默认隐藏、受保护，导入导出不冲掉 |
 | STscript | `st.command` | 直接调用原生斜杠命令（`/char-update` 等） |
 | 群聊 | `group.*` | 建群、加人、改设置 |
 | 宏 / QR / 采样器 | `macro.*` `qr.*` `sampler.*` | 宏替换、快速回复按钮、采样参数 |
@@ -111,6 +114,12 @@ index-tools.js      聊天内工具注册
 
 tools.js            ST 工具壳（32 个）+ tools-lib / set-a / set-b / set-c / bridge
 adv-tools.js        进阶工具壳（47 个）+ adv-lib-core / world / ext / aux + set-a / set-b / set-c
+adv-tools-v23.js    双端控制工具（12 个）：st.probe / th.api / th.call / script.* / chat.setMany / var.patch / world.export|import
+adv-lib-compat*.js  版本探测、能力矩阵、通道选择（pure 版纯函数，可脱离酒馆测试）
+adv-lib-script*.js  脚本树归一与四作用域读写
+adv-lib-wb-pure.js  世界书 40 字段 / 绑定条目
+adv-lib-regex-pure.js 正则双口径互转与体检
+tests/              node:test（59 项，含把真实模块跑在 mock 酒馆里的运行时回归）
 ```
 
 `index-*.js` 之间只通过 `index-state.js` 的 setter 改状态，其余全走函数 import；`adv-lib-*` 四组互相引用但只在函数体内调用，顶层只有字面量，循环依赖安全。
@@ -133,6 +142,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.50** 双端控制层：`st.probe` 一次报清 ST 版本 / JSR 版本 / 逐函数缺口 / 每域实际通道；脚本四作用域 + 四个总闸打通；世界书绑定条目从「会误删」变成「受保护」；条目补官方 40 字段；`testRegex` 改走酒馆真实替换引擎；修 `characterId` 被当 avatar 的全局性 bug（`0` 解析不到当前卡）；楼层批量改删走 `setChatMessages` / `deleteChatMessages`。详见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 - **v1.11** 按 ST 1.19 源码逐条校正写入路径：世界书 `order` / `disable`、条目三档激活、角色卡 `merge-attributes` 双写、JSR 脚本 `content` / `id`、正则与预设官方端点。
 - **v1.10** 批量操作块（plan / apply / undo）、批次级确认、计划卡批准制、逐字流式与思考行。
 - 细节见 `docs/v1.11-write-paths.md`、`docs/v1.10-batch-ops.md`。
