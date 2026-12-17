@@ -16,6 +16,67 @@ export const DEFAULT_PRESET_CHAR_LIMIT = 0;
 export const MIN_PRESET_CHAR_LIMIT = 1000;
 export const MAX_PRESET_CHAR_LIMIT = 200000;
 
+
+/* ------------------------------ v1.56 预设协议隔离 ------------------------------ */
+
+/**
+ * 有些预设不是「一段提示词」，而是一整套渲染/工具协议：
+ *   - `SPresetSettings`（几十万字的 JSON 配置，SoliUmbra 的 SPreset 用）
+ *   - `<<<|catgodml|...>>>` 宏指令、`<run_tool_replacement>`
+ *   - 「用 reply 工具回复 / 在 think_nya 里思考」这类工具绑定
+ *   - 「正文必须包在 <game></game> 里」这类渲染标签要求
+ *
+ * 这些内容进了 Agent 的 system 提示，模型就会去调一个我们根本不提供的 reply 工具：
+ * 思考完 → 工具调不动 → 正文为空。用户看到的就是「输出思维链后就没了」。
+ *
+ * 处理原则：语义块（文风、设定、口味、质量要求）全部保留；协议块跳过并在结果里列出来，
+ * 让用户知道「不是没读到，是这类块对 Agent 无意义」。原文仍可用 preset.get 全量读。
+ */
+
+/** 纯配置块：内容是一整份 JSON，读进提示词只会占地方。 */
+export const PRESET_CONFIG_IDS = ['SPresetSettings', 'SPresetSettingsV2', 'spreset_settings', 'version_info'];
+
+export function looksLikeConfigBlob(body) {
+    const s = String(body ?? '').trim();
+    if (s.length < 600) return false;
+    if (!(s.startsWith('{') || s.startsWith('['))) return false;
+    try { JSON.parse(s); return true; } catch { return false; }
+}
+
+/** 工具绑定 / 工具调用协议：模型会照做，但 Agent 侧没有这些工具。 */
+export const PRESET_TOOL_RE = /<run_tool_replacement>|soliumbra_reply|(?:使用|调用)\s*`?reply`?\s*工具|<tool_calls>|<tool_call\b/i;
+
+/** 渲染标签协议：正文必须包在 <game> / <summary> / <options> / <think_nya> 里。 */
+export const PRESET_RENDER_RE = /<(?:game|summary|options|comment|think_nya)>/i;
+
+/** 去掉 catgodml 宏、run_tool_replacement 标记与 ST 注释宏，只留人能读的正文。 */
+export function stripPresetDirectives(text) {
+    let s = String(text ?? '');
+    s = s.replace(/<<<\|[^>\n]*>>>/g, ' ');                 // <<<|catgodml|menu:...>>>
+    s = s.replace(/<\/?run_tool_replacement>/gi, ' ');
+    s = s.replace(/\{\{\/\/[\s\S]*?\}\}/g, ' ');            // {{// 注释 }}
+    s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+    return s.trim();
+}
+
+/**
+ * 判定一条预设块该不该进 Agent 提示。
+ * 返回 { keep, reason, content }，reason ∈ normal | empty | config | tool-protocol | render-protocol
+ */
+export function classifyPresetBlock(block) {
+    const raw = String(block?.content ?? '').trim();
+    const id = String(block?.id ?? '');
+    if (!raw) return { keep: false, reason: 'empty', content: '' };
+    if (PRESET_CONFIG_IDS.includes(id) || looksLikeConfigBlob(raw)) {
+        return { keep: false, reason: 'config', content: '' };
+    }
+    if (PRESET_TOOL_RE.test(raw)) return { keep: false, reason: 'tool-protocol', content: '' };
+    if (PRESET_RENDER_RE.test(raw)) return { keep: false, reason: 'render-protocol', content: '' };
+    const content = stripPresetDirectives(raw);
+    if (!content) return { keep: false, reason: 'empty', content: '' };
+    return { keep: true, reason: 'normal', content };
+}
+
 /** 这些 id 是 PromptManager 的占位符，本体内容由酒馆在生成时填充，读出来只有空壳。 */
 export const PLACEHOLDER_IDS = [
     'worldInfoBefore', 'worldInfoAfter', 'chatHistory', 'dialogueExamples',
@@ -140,6 +201,7 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
     const name = String(oaiSettings.preset_settings_openai || '');
     const relative = [];
     const inChat = [];
+    const skipped = [];
 
     for (const p of oaiSettings.prompts) {
         if (!p || p.marker) continue;
@@ -148,13 +210,18 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
         const body = String(p.content ?? '').trim();
         if (!body) continue;
         const pos = positionOf(p);
+        const verdict = classifyPresetBlock({ id: ident, name: p.name, content: body });
+        if (!verdict.keep) {
+            skipped.push({ id: ident, name: String(p.name ?? ident), reason: verdict.reason, chars: body.length });
+            continue;
+        }
         const block = {
             id: ident,
             name: String(p.name ?? ident),
             role: String(p.role ?? 'system'),
             position: pos.label,
-            chars: body.length,
-            content: body,
+            chars: verdict.content.length,
+            content: verdict.content,
         };
         if (pos.type === 'in_chat') inChat.push({ ...block, depth: pos.depth ?? 0, order: pos.order ?? 100 });
         else relative.push(block);
@@ -162,7 +229,7 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
 
     inChat.sort((a, b) => (a.depth - b.depth) || (a.order - b.order) || a.id.localeCompare(b.id));
     const blocks = [...relative, ...inChat];
-    if (!blocks.length) return null;
+    if (!blocks.length && !skipped.length) return null;
 
     const lim = clampPresetCharLimit(limit);
     // lim === 0：全文，一段不剪
@@ -189,6 +256,8 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
     return {
         name,
         blocks: blocks.map(({ content, ...rest }) => rest),
+        skipped,
+        skipped_chars: skipped.reduce((n, b) => n + b.chars, 0),
         text: parts.join('\n\n'),
         truncated,
         chars: blocks.reduce((n, b) => n + b.chars, 0),

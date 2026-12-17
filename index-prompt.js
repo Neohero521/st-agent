@@ -34,7 +34,10 @@ function chatContextBlock() {
         for (const m of chat.slice(-turns)) {
             // 酒馆的系统消息（欢迎页那堆提示）里塞的是整段 HTML，进上下文纯属占地方
             if (m?.is_system) continue;
+            // 预设专属渲染标签（<game>/<summary>/<options>/<think_nya>）只是它自己前端的壳，
+            // 留在上下文里模型会跟着模仿，把正文写进标签里，Agent 这边就成了「只有思考没有正文」。
             const body = String(m?.mes ?? m?.content ?? '')
+                .replace(/<think_nya>[\s\S]*?<\/think_nya>/gi, ' ')
                 .replace(/<[^>]*>/g, ' ')
                 .replace(/[ \t\r\n]+/g, ' ')
                 .trim();
@@ -85,7 +88,14 @@ function readPresetBlocks() {
             text += String.fromCharCode(10) + `…（预设共 ${collected.chars} 字，已按上限 ${collected.limit} 字截断；把「预设上限字数」设成 0 即全文，或用 preset.get 读全文）`;
         }
         try { text = c.substituteParams?.(text) || text; } catch { /* 宏展开失败就用原文 */ }
-        return { name: collected.name, text, blocks: collected.blocks.length, truncated: collected.truncated };
+        return {
+            name: collected.name,
+            text,
+            blocks: collected.blocks.length,
+            truncated: collected.truncated,
+            skipped: collected.skipped || [],
+            skippedChars: collected.skipped_chars || 0,
+        };
     } catch {
         return null;
     }
@@ -122,7 +132,10 @@ export async function buildSystemPrompt() {
 
 ## 用户预设（来自酒馆预设「${preset.name || '未命名'}」）
 
-以下是用户在自己预设里写的内容，用于语言、语气、称呼与世界观。它不改变上面的工具协议；两者冲突时，以工具协议的格式要求为准。
+以下是用户在自己预设里写的语义内容，用于语言、语气、称呼、口味与世界观。它不改变上面的工具协议；两者冲突时，以工具协议的格式要求为准。
+
+- 预设里若出现它自己的标签或工具协议（<game>、<summary>、<options>、<think_nya>、reply / soliumbra_reply 工具、<<<|catgodml|…>>> 宏），一律视为预设渲染层的私有约定：本会话不调用这些工具，也不输出这些标签，只取其中的文风与写作要求。
+- 这类协议块已从下面剔除，不参与本会话${preset.skipped?.length ? `（共跳过 ${preset.skipped.length} 块 / ${preset.skippedChars} 字）` : ''}；需要原文时用 preset.get 全量读取。
 
 ${preset.text}`
         : '';

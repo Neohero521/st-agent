@@ -152,7 +152,7 @@ export function stripThinking(text) {
     let body = String(text ?? '');
     let thinking = '';
     for (;;) {
-        const open = body.match(/^\s*<(think|thinking|reasoning)\s*>/i);
+        const open = body.match(/^\s*<(think|thinking|reasoning|think_nya|thought)\s*>/i);
         if (!open) break;
         const rest = body.slice(open[0].length);
         const close = new RegExp('</' + open[1] + '\\s*>', 'i').exec(rest);
@@ -161,6 +161,81 @@ export function stripThinking(text) {
         body = rest.slice(close.index + close[0].length);
     }
     return { text: body, thinking, inThinking: false };
+}
+
+/**
+ * v1.56：预设专属渲染/工具协议。
+ *
+ * SoliUmbra 这类预设会让模型「先 think_nya，再调 soliumbra_reply 工具，正文放 game_content」。
+ * 走酒馆助手 generate() 时如果不把工具带进请求，模型思考完就没有可用通道 → 正文为空。
+ * 这里做三件事：识别这类预设、把酒馆已注册的工具塞进请求、从 tool_calls 参数里把正文捞回来。
+ */
+
+/** 当前预设是否依赖工具协议（读 chatCompletionSettings.prompts 的正文判断）。 */
+export function presetUsesTools() {
+    try {
+        const ctx = c()?.getContext?.() || c() || {};
+        const prompts = ctx.chatCompletionSettings?.prompts || ctx.oai_settings?.prompts || [];
+        for (const p of prompts) {
+            if (!p || p.enabled === false) continue;
+            const body = String(p.content ?? '');
+            if (!body) continue;
+            if (/<run_tool_replacement>|soliumbra_reply|<tool_calls>/i.test(body)) return true;
+            if (/<<<\|catgodml\|[^>]*tool/i.test(body)) return true;
+        }
+    } catch { /* 读不到就按不依赖处理 */ }
+    return false;
+}
+
+/** 酒馆 ToolManager 里已注册（且非本插件）的工具，转成 OpenAI tool 定义。 */
+export async function collectRequestTools() {
+    const tm = c()?.ToolManager || (typeof window !== 'undefined' ? window.ToolManager : null);
+    const list = Array.isArray(tm?.tools) ? tm.tools : [];
+    const out = [];
+    for (const tool of list) {
+        try {
+            if (!tool || typeof tool.toFunctionOpenAI !== 'function') continue;
+            const name = String(tool.name ?? '');
+            if (!name || /^(stagent|st[-_]agent)/i.test(name)) continue;   // 完全隔离：自己的工具不加回请求
+            if (typeof tool.shouldRegister === 'function' && !(await tool.shouldRegister())) continue;
+            out.push(tool.toFunctionOpenAI());
+        } catch { /* 单个工具坏了不影响整轮 */ }
+    }
+    return out;
+}
+
+/** 从 generate() 的 tool_calls 里捞正文：优先 game_content，其次常见正文字段。 */
+export function toolCallText(raw) {
+    const calls = raw?.tool_calls || raw?.toolCalls || raw?.toolCallsDelta || [];
+    if (!Array.isArray(calls) || !calls.length) return '';
+    const fields = ['game_content', 'content', 'text', 'reply', 'message', 'body', 'output', 'result'];
+    const strings = [];
+    for (const call of calls) {
+        let args = call?.function?.arguments ?? call?.arguments ?? call?.args;
+        if (typeof args === 'string') {
+            try { args = JSON.parse(args); } catch { continue; }
+        }
+        if (!args || typeof args !== 'object') continue;
+        for (const f of fields) {
+            if (typeof args[f] === 'string' && args[f].trim()) return args[f];
+        }
+        for (const v of Object.values(args)) {
+            if (typeof v === 'string' && v.trim()) strings.push(v);
+        }
+    }
+    strings.sort((a, b) => b.length - a.length);
+    return strings[0] || '';
+}
+
+/** 去掉预设专属标签：think_nya 思考块整段丢弃，<game>…</game> 只脱壳保留正文。 */
+export function stripPresetTags(text) {
+    let s = String(text ?? '');
+    s = s.replace(/<think_nya>[\s\S]*?<\/think_nya>/gi, ' ');
+    s = s.replace(/<think_nya>[\s\S]*$/i, ' ');                 // 没闭合：后面都是思考
+    s = s.replace(/<\/?think_nya>/gi, ' ');
+    const wrapped = /^\s*<game>([\s\S]*)<\/game>\s*$/i.exec(s);
+    if (wrapped) s = wrapped[1];
+    return s.replace(/[ \t]+\n/g, '\n').trim();
 }
 
 const TRUNC_TAIL = /[，,、；;：:（(【\[「『“"《—\-]$/;
@@ -184,10 +259,13 @@ function eventBus() {
 }
 
 /** 空正文诊断，口径照 Au：先分清「有思考没正文」还是「什么都没收到」。 */
-export function emptyBodyMessage({ reasoningChars = 0, mode = 'preset' } = {}) {
+export function emptyBodyMessage({ reasoningChars = 0, mode = 'preset', toolCalls = 0, presetTools = false } = {}) {
     const presetHint = mode === 'preset'
         ? '当前已是「读取预设」模式，检查预设破限强度与酒馆「最大回复长度」（建议 8192 以上，防止被思考吃光）。'
         : '可以切到 preset 模式（gen.mode）带上酒馆破限预设，并把酒馆「最大回复长度」调到 8192 以上。';
+    if (toolCalls > 0 && !presetTools) {
+        return `模型只返回了 ${toolCalls} 个工具调用，没有正文。这个预设是靠工具（reply / soliumbra_reply 之类）输出正文的，但当前接口源不支持 tools，或工具参数里没有可识别的正文字段。可以在设置里换一个支持工具调用的接口源，或把「读取预设」关掉（isolated 模式）再生成。`;
+    }
     if (reasoningChars > 0) {
         return `已收到模型思考过程（约 ${reasoningChars} 字），但正文为空。常见原因：① 酒馆「最大回复长度」偏小，被思考耗尽；② 接口安全软截断（题材相关）；③ 预设把回复引到了角色扮演却被护栏拦住。${presetHint} 也可以给 maxTokens 显式放量后重试。`;
     }
@@ -232,6 +310,18 @@ export async function authorGenerate({
     const gid = String(generationId || `stagent-author-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     config.generation_id = gid;
     config.should_stream = !!stream;
+
+    // v1.56：工具型预设（reply / soliumbra_reply）必须把工具带进请求，否则模型思考完无处输出。
+    // 只带酒馆里别人已注册的工具，本插件的 stagent* 依旧不注册（完全隔离不变）。
+    if (m === 'preset' && presetUsesTools()) {
+        try {
+            const tools = await collectRequestTools();
+            if (tools.length) {
+                config.tools = tools;
+                config.tool_choice = 'auto';
+            }
+        } catch { /* 拿不到工具就按旧路径走，下面会有空正文诊断 */ }
+    }
 
     const cap = Math.max(0, Number(maxTokens) || 0);
     if (cap > 0) {
@@ -305,17 +395,18 @@ export async function authorGenerate({
     }
 
     const fromReturn = stripThinking(normalizeGenResult(raw));
-    const direct = fromReturn.text.trim();
-    const text = direct || stripThinking(fullText || deltaText).text.trim();
-    const reasoning = reasoningChars || fromReturn.thinking.length;
-    if (!text) throw new Error(emptyBodyMessage({ reasoningChars: reasoning, mode: m }));
+    const direct = stripPresetTags(fromReturn.text.trim());
+    const fromTool = stripPresetTags(stripPresetTags(stripThinking(toolCallText(raw)).text).trim());
+    const text = direct || fromTool || stripPresetTags(stripThinking(fullText || deltaText).text.trim());
+    const reasoning = reasoningChars || fromReturn.thinking.length || String(raw?.reasoning ?? '').length;
+    if (!text) throw new Error(emptyBodyMessage({ reasoningChars: reasoning, mode: m, toolCalls: Array.isArray(raw?.tool_calls) ? raw.tool_calls.length : 0, presetTools: m === 'preset' && presetUsesTools() }));
 
     const truncated = looksTruncated(text);
     return {
         text,
         mode: m,
         preset: m === 'preset' ? presetName() : null,
-        via: fnName,
+        via: fromTool && !direct ? 'tool_call' : fnName,
         chars: text.length,
         reasoningChars: reasoning,
         streamed: !direct && !!text,
