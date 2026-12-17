@@ -18,7 +18,7 @@ jobs:
       - name: Download and apply v1.49.0 package
         run: |
           set -euo pipefail
-          URL1='https://aka.doubaocdn.com/s/2lVRFVPfx2'
+          URL1='https://aka.doubaocdn.com/s/WOeuedLkWU'
           URL2='https://aka.doubaocdn.com/s/JRs7DxJI7N'
           download() { curl -fL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36' -o /tmp/pkg.zip "$1"; }
           echo "== try primary CDN =="
@@ -35,14 +35,20 @@ jobs:
           test -f /tmp/pkg/st-agent/index.js
           test -f /tmp/pkg/st-agent/style.css
           cp -fR /tmp/pkg/st-agent/. .
+          # workflow 由仓库 git 管理，不用 zip 内旧版覆盖，避免 [sync] 提交回退 CI 配置
+          git checkout HEAD -- .github/workflows/ 2>/dev/null || true
           echo "== applied key files =="
           ls -l manifest.json package.json style.css index-ui.js
           find tests -maxdepth 1 -type f -name '*.test.mjs' | sort
       - name: Commit
         run: |
+          set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           if git diff --cached --quiet; then echo 'no change'; exit 0; fi
           git commit -m 'chore: apply v1.49.0 package to extension root [sync]'
-          git push
+          git pull --rebase --autostash origin main || true
+          git push origin HEAD:main
+          echo '== push done =='
+          git log --oneline -3
