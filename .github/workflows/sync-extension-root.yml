@@ -46,8 +46,9 @@ jobs:
           PKG_V=$(node -p "require('/tmp/pkg/st-agent/manifest.json').version")
           echo "repo=$REPO_V pkg=$PKG_V force=${{ inputs.force }}"
           if [ "${{ inputs.force }}" != "true" ]; then
-            if node -e "const a='$PKG_V'.split('.').map(Number), b='$REPO_V'.split('.').map(Number); process.exit((a[0]-b[0])||(a[1]-b[1])||(a[2]-b[2]) > 0 ? 0 : 1)"; then
-              echo "zip 版本不高于仓库版本，跳过覆盖（防止回退新代码）"
+            # 逐段比较 semver：只有 zip 严格高于仓库版本才允许覆盖
+            if ! node -e "const [a,b]=['$PKG_V','$REPO_V'].map(v=>String(v).split('.').map(n=>Number(n)||0)); for(let i=0;i<3;i++){ if((a[i]||0)!==(b[i]||0)){ process.exit((a[i]||0)>(b[i]||0)?0:1);} } process.exit(1)"; then
+              echo "zip 版本 $PKG_V 不高于仓库版本 $REPO_V，跳过覆盖（防止回退新代码；确实要覆盖请勾 force）"
               exit 0
             fi
           fi
