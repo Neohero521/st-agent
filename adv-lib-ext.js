@@ -2,14 +2,29 @@ import { getContext } from '../../../extensions.js';
 import { c, participants, indexOfId, roleOf, msgVars, parseValue, stringifyValue, persistChat, refreshMessage, varStore, readVar, writeVar, deleteVar, describeMessage, getMessages, setMessage, createMessage, deleteMessages, swipeMessage } from './adv-lib-core.js';
 import { entryFields, loadBook, getEntries, setEntry, deleteEntry, bindChatBook, POSITIONS, ROLES, setInject, clearInject, listInject } from './adv-lib-world.js';
 import { branchChatAt, renameChatTo, attachedTriggers, triggerList, detachTrigger, attachTrigger, addTrigger, removeTrigger, listTriggers, personaAvatar, listPersonas, setPersonaDesc, switchPersona, listGroups, activateGroup, countTokens, expandMacros, genInfo, stopGen, setGlobalBook, qrApi, persistQuickReplies, qrSets, qrList, qrCreateSet, qrAdd, qrDelete, qrRun, searchAllChats, genRaw, SAMPLER_KEYS, samplerStore, samplerGet, samplerSet } from './adv-lib-aux.js';
+import { thApi, thSoft, jsrInfo } from './adv-lib-compat.js';
+import { normalizeRegexScript, testRegexReplace } from './adv-lib-regex-pure.js';
+import { listScripts as listScriptsLib, upsertScriptInScope } from './adv-lib-scripts.js';
 
+/**
+ * 三个作用域的正则一次看全：global / character（当前卡）/ preset（当前预设）。
+ * 每条都过 normalizeRegexScript，字段名统一成 ST 的 camelCase（旧实现读 find_regex，
+ * ST 根本不存这个键，于是 regex.test 永远匹配空字符串）。
+ */
 export function allRegexes() {
+    const ctx = c();
     const out = [];
-    const list = c().extensionSettings?.regex || [];
-    for (const r of list) out.push({ source: 'global', ...r });
-    const ch = c().characters?.[c().characterId];
-    const cr = ch?.data?.extensions?.regex_scripts || [];
-    for (const r of cr) out.push({ source: 'character', ...r });
+    const global = Array.isArray(ctx.extensionSettings?.regex) ? ctx.extensionSettings.regex : [];
+    for (const r of global) out.push({ scope: 'global', source: 'global', ...normalizeRegexScript(r) });
+    const ch = ctx.character || ctx.characters?.[ctx.characterId];
+    const scoped = ch?.data?.extensions?.regex_scripts;
+    if (Array.isArray(scoped)) {
+        for (const r of scoped) out.push({ scope: 'character', source: 'character', character: ch.avatar, ...normalizeRegexScript(r) });
+    }
+    const preset = ctx.chatCompletionSettings?.extensions?.regex_scripts;
+    if (Array.isArray(preset)) {
+        for (const r of preset) out.push({ scope: 'preset', source: 'preset', ...normalizeRegexScript(r) });
+    }
     return out;
 }
 
@@ -22,43 +37,55 @@ export function buildRegExp(pattern) {
     try { return new RegExp(s, 'g'); } catch { return null; }
 }
 
-export function testRegex({ id, text = '' } = {}) {
+/**
+ * 真实引擎试跑：有酒馆助手就用 formatAsTavernRegexedString（宏替换 + placement + trimStrings 全走
+ * ST 自己的引擎），没有就退到纯函数近似（只做正则替换，不展开宏）。
+ */
+export async function testRegex({ id, text = '', placement = 'ai_output', destination = 'display' } = {}) {
     const target = allRegexes().find(r => String(r.id) === String(id) || r.scriptName === id);
     if (!target) throw new Error(`没有 id=${id} 的正则`);
-    const re = buildRegExp(target.find_regex);
-    if (!re) throw new Error('正则表达式无效：' + target.find_regex);
-    const before = String(text);
-    const out = before.replace(re, String(target.replace_string ?? ''));
+    const useTh = !!(thApi() && typeof thApi().formatAsTavernRegexedString === 'function');
+    if (useTh) {
+        try {
+            const out = await thSoft('formatAsTavernRegexedString', [String(text), placement, destination, { depth: 0 }]);
+            if (typeof out === 'string') {
+                return {
+                    id: target.id, name: target.scriptName || target.id, scope: target.scope,
+                    engine: 'tavern_helper', placement, destination,
+                    changed: out !== String(text), chars_before: String(text).length, chars_after: out.length,
+                    output: out.slice(0, 4000),
+                };
+            }
+        } catch { /* 退到纯函数 */ }
+    }
+    const r = testRegexReplace({ findRegex: target.findRegex, replaceString: target.replaceString, trimStrings: target.trimStrings, text });
+    if (!r.ok) throw new Error(r.error);
     return {
-        id: target.id,
-        name: target.scriptName || target.id,
-        source: target.source,
-        disabled: !!target.disabled,
-        placement: target.placement,
-        changed: out !== before,
-        chars_before: before.length,
-        chars_after: out.length,
-        output: out.slice(0, 2000),
+        id: target.id, name: target.scriptName || target.id, scope: target.scope, engine: 'local',
+        placement: target.placement, disabled: target.disabled,
+        changed: r.changed, chars_before: r.chars_before, chars_after: r.chars_after,
+        output: String(r.output).slice(0, 4000),
     };
 }
 
-export function setRegexEnabled({ id, enabled = true } = {}) {
-    const target = allRegexes().find(r => String(r.id) === String(id) || r.scriptName === id);
+export function setRegexEnabled({ id, enabled = true, scope } = {}) {
+    const target = allRegexes().find(r => (String(r.id) === String(id) || r.scriptName === id) && (!scope || r.scope === scope));
     if (!target) throw new Error(`没有 id=${id} 的正则`);
-    if (target.source === 'global') {
-        const list = c().extensionSettings.regex;
-        const item = list.find(r => r.id === target.id || r.scriptName === id);
-        if (!item) throw new Error('未找到全局正则对象');
-        item.disabled = !enabled;
+    const mark = list => list.map(r => (String(r.id) === String(target.id) ? { ...r, disabled: !enabled } : r));
+    if (target.scope === 'global') {
+        c().extensionSettings.regex = mark(c().extensionSettings.regex || []);
+        c().saveSettingsDebounced?.();
+    } else if (target.scope === 'preset') {
+        c().chatCompletionSettings.extensions = c().chatCompletionSettings.extensions || {};
+        c().chatCompletionSettings.extensions.regex_scripts = mark(c().chatCompletionSettings.extensions.regex_scripts || []);
         c().saveSettingsDebounced?.();
     } else {
-        const ch = c().characters?.[c().characterId];
-        const item = (ch?.data?.extensions?.regex_scripts || []).find(r => r.id === target.id || r.scriptName === id);
-        if (!item) throw new Error('未找到角色正则对象');
-        item.disabled = !enabled;
-        c().writeExtensionField?.(c().characterId, 'regex_scripts', ch.data.extensions.regex_scripts);
+        const ch = target.character ? (c().characters || []).find(x => x.avatar === target.character) : (c().character || c().characters?.[c().characterId]);
+        if (!ch) throw new Error('未找到角色正则所在角色卡');
+        ch.data.extensions.regex_scripts = mark(ch.data.extensions?.regex_scripts || []);
+        c().writeExtensionField?.(c().characters.indexOf(ch), 'regex_scripts', ch.data.extensions.regex_scripts);
     }
-    return { ok: true, id: target.id, name: target.scriptName || target.id, enabled: !!enabled };
+    return { ok: true, id: target.id, name: target.scriptName || target.id, scope: target.scope, enabled: !!enabled };
 }
 
 /* ------------------------------ 预设 / 人格 ------------------------------ */
@@ -89,85 +116,30 @@ export function setPersona({ text } = {}) {
 /* ------------------------------ 酒馆助手（可选） ------------------------------ */
 
 export function helper() {
-    return globalThis.TavernHelper || window.TavernHelper || null;
+    return thApi();
 }
 
 export function helperInfo() {
-    const th = helper();
-    if (!th) return { online: false };
-    let version = '?';
-    try { version = th.getTavernHelperVersion?.() ?? '?'; } catch { /* ignore */ }
-    return { online: true, version };
-}
-
-export function listScripts({ scope = 'global' } = {}) {
-    const th = helper();
-    if (!th?.getScriptTrees) throw new Error('需要安装「酒馆助手」(JS-Slash-Runner) 4.x');
-    // JSR 4.12 的 getScriptTrees 必须带 {type}，不传返回 undefined（不是空数组），
-    // 旧实现直接 .map 就炸 TypeError: reading 'type'。
-    let trees;
-    try { trees = th.getScriptTrees({ type: scope }); } catch { trees = th.getScriptTrees(); }
-    const flat = [];
-    const walk = (arr) => (Array.isArray(arr) ? arr : []).forEach(t => {
-        if (t?.type === 'folder') {
-            flat.push({ name: t.name, type: 'folder', count: (t.scripts || []).length });
-            walk(t.scripts);
-        } else {
-            flat.push({ name: t.name, type: t.type || 'script', enabled: t.enabled, id: t.id });
-        }
-    });
-    walk(trees);
-    return { scope, count: flat.length, scripts: flat };
-}
-
-/**
- * 写入「酒馆助手」脚本（v1.11 修正）。
- *
- * 旧实现四个硬 bug（对照 JS-Slash-Runner 4.12 源码 src/type/scripts.ts + src/function/script.ts）：
- *   1. 字段名用 code，实际是 content —— ScriptTree.parse 会丢弃未知键，脚本内容变成空；
- *   2. buttons: []，实际是 button:{enabled, buttons} —— 按钮结构丢失；
- *   3. stripId 抹掉 id —— 每次保存都重新生成 uuid，JSR 里 iframe runtime / 按钮绑定全断；
- *   4. getScriptTrees()/replaceScriptTrees() 不传 {type} —— 后者是必填参数，仓库版直接 TypeError。
- */
-export function setScript({ name, code, enabled = true, scope = 'global' } = {}) {
-    const th = helper();
-    if (!th?.getScriptTrees || !th?.replaceScriptTrees) throw new Error('需要安装「酒馆助手」(JS-Slash-Runner) 4.x');
-    if (!name) throw new Error('需要脚本名');
-
-    const option = { type: scope };
-    let trees;
-    try { trees = th.getScriptTrees(option) || []; } catch { trees = th.getScriptTrees() || []; }
-
-    const mkId = () => globalThis.crypto?.randomUUID?.() ?? `st-agent-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    let found = null;
-
-    const patchScript = s => {
-        if (s?.name !== name) return s;
-        found = s;
-        return { ...s, content: code !== undefined ? String(code) : (s.content ?? ''), enabled: !!enabled };
+    const info = jsrInfo();
+    if (!info.installed) return { online: false, hint: '未检测到「酒馆助手」（JS-Slash-Runner）；脚本树 / 预设脚本 / 世界书脚本绑定都不可用' };
+    return {
+        online: true,
+        version: info.version,
+        methods: info.methods,
+        core: info.caps.core,
+        missing: info.caps.missing,
     };
+}
 
-    const next = trees.map(t => {
-        if (t?.type === 'folder') return { ...t, scripts: (t.scripts || []).map(patchScript) };
-        return patchScript(t);
-    });
+/** 脚本树列表：四个作用域、带文件夹层级、带总闸状态（v1.50 起走 adv-lib-scripts） */
+export async function listScripts({ scope = 'global', character, preset, worldbook, contentLimit = 0 } = {}) {
+    return listScriptsLib({ scope, character, preset, worldbook, contentLimit });
+}
 
-    if (!found) {
-        next.push({
-            type: 'script',
-            enabled: !!enabled,
-            name,
-            id: mkId(),
-            content: String(code ?? ''),
-            info: '',
-            button: { enabled: true, buttons: [] },
-            data: {},
-            export_with: { data: true, button: true },
-        });
-    }
-
-    try { th.replaceScriptTrees(next, option); } catch { th.replaceScriptTrees(next); }
-    return { ok: true, name, scope, action: found ? 'updated' : 'created', total: next.length };
+/** 写入脚本（兼容旧签名：name + code + scope） */
+export async function setScript({ name, code, enabled = true, scope = 'global', character, preset, worldbook, folder } = {}) {
+    if (!name) throw new Error('需要脚本名');
+    return upsertScriptInScope({ scope, character, preset, worldbook, folder, name, content: code, enabled });
 }
 
 /* ------------------------------ v1.2：分支 / 事件触发器 / 人格 / 群聊 / 宏 ------------------------------ */

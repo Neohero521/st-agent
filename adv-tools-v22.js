@@ -13,6 +13,7 @@ import { loadBook, setEntry, getEntries, entryFields, createWorldbook, updateWor
 import { c } from './adv-lib-core.js';
 import { toPlacement } from './tools-set-c.js';
 import { charBy, scopedScripts, upsertScoped, allRegexes, scopedAllowed, migrateGlobalRegexesToScoped } from './adv-lib-regex.js';
+import { upsertScriptInScope } from './adv-lib-scripts.js';
 import { writeCardExtensions, createCharacterCard, rebindCharWorldbooks } from './adv-lib-card.js';
 import { fixedMvuRegexes, wrapHtml, unwrapHtml, buildSchemaScript, MVU_RUNTIME_ID, MVU_SCHEMA_ID, FIXED_MVU_REGEX_IDS } from './adv-lib-mvu-assets.js';
 import { normalizeEntryComment, entryTemplate, normalizeEntryContent, wcInitVarYaml, wcVarUpdateRule, wcVarUpdateRuleContract, wcVarUpdateRuleFromInitVar, wcVarOutputFormat, wcVarOutputEmphasis, wcStatusPlaceholder, wcVarListContent } from './adv-lib-wc-entries.js';
@@ -1952,37 +1953,43 @@ export const TOOLS = [
     {
         name: 'script.upsert',
         kind: 'write',
-        desc: '写/更新角色卡「酒馆助手」脚本位里的任意一份脚本（data.extensions.tavern_helper.scripts）。字段按 JS-Slash-Runner 的 Script 规范（type/enabled/name/id/content/info/button/data/export_with），按 id 优先、其次 name 判重，不会重复堆积。用于：挂 MVU 本体或第三方插件、写自定义事件监听/挂界面逻辑、把一段会执行的 JS 塞进卡里。注意脚本会在酒馆助手的 iframe 里执行，写之前先拿到可执行内容；纯文本设定请用世界书条目而不是脚本。',
+        desc: '写/更新「酒馆助手」脚本：四个作用域（global / preset / character / worldbook）+ 文件夹。字段按 JS-Slash-Runner 4.13 规范（type/enabled/name/id/content/info/button/data/export_with）；按 id 优先、其次 path/name 判重，**更新时保留原 id 与未显式给出的字段**（按钮、data、info 不再被清空）。写完默认把作用域总闸打开（角色卡脚本要 script.enabled.characters 含这张卡才会执行）。用于挂 MVU 本体、事件监听、自定义界面逻辑。纯文本设定请用世界书条目。',
         params: {
-            card: 'string 头像文件名，默认当前角色',
-            name: 'string 脚本名（显示在脚本列表里）',
-            id: 'string 可选，唯一 id；不传则按 name 判重',
-            content: 'string 脚本 JS 源码（完整正文）',
+            name: 'string 脚本名（显示在脚本列表）',
+            content: 'string 脚本 JS 源码（完整正文；更新时可省略表示只改元信息）',
+            id: 'string 可选，脚本 id；按 id 判重优先',
+            path: 'string 可选，文件夹路径（如 界面/状态栏）；不存在会自动建',
+            scope: 'global / preset / character / worldbook，默认 global',
+            character: 'string 可选，头像或角色名（scope=character，默认当前卡）',
+            preset: 'string 可选，预设名（scope=preset，默认当前）',
+            worldbook: 'string 必填（scope=worldbook）',
             enabled: 'boolean 可选，默认 true',
+            info: 'string 可选，脚本说明',
             buttons: 'array 可选，脚本按钮 [{ "name": "按钮名", "visible": false }]',
-            data: 'object 可选，脚本自带数据',
+            data: 'object 可选，脚本自带数据（会与已有 data 合并语义：整体替换，不传则保留）',
+            enableScope: 'boolean 可选，默认 true：写完自动打开该作用域的脚本总闸',
         },
         run: async a => {
-            const ctx = c();
-            const av = a.card || ctx.characterId;
-            const local = (ctx.characters || []).find(x => x.avatar === av);
-            if (!local) throw new Error(`找不到角色卡「${av}」`);
-            if (!a.name) throw new Error('script.upsert 需要 name');
-            if (!String(a.content || '').trim()) throw new Error('script.upsert 需要 content');
-            const item = {
-                type: 'script',
-                enabled: a.enabled !== false,
-                name: String(a.name),
-                id: a.id || undefined,
-                content: String(a.content),
-                info: '',
-                button: { enabled: true, buttons: Array.isArray(a.buttons) ? a.buttons : [] },
-                data: a.data && typeof a.data === 'object' ? a.data : {},
-                export_with: { data: true, button: true },
+            if (!a.name && !a.id) throw new Error('script.upsert 需要 name 或 id');
+            if (!a.content && !a.id && !a.path) throw new Error('新建脚本需要 content');
+            const patch = {
+                name: a.name ? String(a.name) : undefined,
+                content: a.content !== undefined ? String(a.content) : undefined,
+                enabled: a.enabled === undefined ? undefined : a.enabled !== false,
+                info: a.info !== undefined ? String(a.info) : undefined,
+                data: a.data && typeof a.data === 'object' ? a.data : undefined,
+                button: Array.isArray(a.buttons) ? { enabled: true, buttons: a.buttons } : undefined,
             };
-            if (!item.id) delete item.id;
-            const out = await putScript(ctx, local, av, item);
-            return { ok: true, avatar: av, name: item.name, id: out.id || null, created: out.created, scripts: out.scripts, before: out.before, channel: out.channel, tried: out.tried, enabled: item.enabled };
+            return upsertScriptInScope({
+                scope: a.scope || 'global',
+                character: a.character,
+                preset: a.preset,
+                worldbook: a.worldbook,
+                folder: a.path || a.folder,
+                enableScope: a.enableScope !== false,
+                ...patch,
+                id: a.id,
+            });
         },
     },
     {
