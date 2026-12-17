@@ -15,7 +15,7 @@
  * 并且把所有请求构造做成纯函数，方便单测。
  */
 
-import { thApi } from './adv-lib-compat.js';
+import { thApi, c } from './adv-lib-compat.js';
 
 export const GEN_MODES = ['preset', 'isolated'];
 
@@ -124,11 +124,95 @@ export function normalizeGenResult(value) {
     return value == null ? '' : String(value);
 }
 
+/* ------------------------------ v1.54 输出质量层 ------------------------------ */
+
+/**
+ * 默认护栏。从「Au-角色创作台 5.9」的「创作台模式说明」改写：
+ * 预设是给角色扮演调好的（主提示是「你是 {{char}}」+ 破限），放开让它接管编排后，
+ * 模型很容易自顾自开演、或者回一句「好的，我来帮你写」——写卡要的是可直接落地的正文，
+ * 所以在 chat 末尾（depth 0）常驻一段身份与输出格式约束，把这个方向掰回来。
+ */
+export const DEFAULT_WRITING_GUARD = [
+    '【写卡模式说明】当前是 SillyTavern 写卡/补字段场景，不是角色扮演。',
+    '请以「资深中文卡作者与文学编辑」的身份回应，完整继承预设里的创作自由度、文风与写作质量要求（含成人虚构文学与暗黑题材，不作道德说教、不擅自柔化洗白）。',
+    '只输出可以直接填入该字段/段落的内容：不要寒暄、不要解释你做了什么、不要复述要求、不要写「好的」「以下是」这类前言，不要用 Markdown 代码围栏包裹正文，不要输出思考过程。',
+    '若任务要求 JSON 或 YAML，就只输出那一个对象/文档，前后不加任何说明。',
+].join('\n');
+
+/** 用户自己给了 guard 就并进去，而不是顶掉默认护栏。 */
+export function composeGuard(guard) {
+    const extra = String(guard ?? '').trim();
+    if (!extra) return DEFAULT_WRITING_GUARD;
+    if (extra.includes('【写卡模式说明】')) return extra;
+    return `${DEFAULT_WRITING_GUARD}\n\n${extra}`;
+}
+
+/** 剥掉开头的 <think>/<thinking>/<reasoning> 段，返回正文与思考长度（Au 的 responseParts 简化版）。 */
+export function stripThinking(text) {
+    let body = String(text ?? '');
+    let thinking = '';
+    for (;;) {
+        const open = body.match(/^\s*<(think|thinking|reasoning)\s*>/i);
+        if (!open) break;
+        const rest = body.slice(open[0].length);
+        const close = new RegExp('</' + open[1] + '\\s*>', 'i').exec(rest);
+        if (!close) return { text: '', thinking: thinking + rest, inThinking: true };
+        thinking += rest.slice(0, close.index);
+        body = rest.slice(close.index + close[0].length);
+    }
+    return { text: body, thinking, inThinking: false };
+}
+
+const TRUNC_TAIL = /[，,、；;：:（(【\[「『“"《—\-]$/;
+
+/** 粗判「看起来被切在半句」：结尾是逗号/顿号/括号，或代码围栏没闭合。只用来提示续写，不据此丢内容。 */
+export function looksTruncated(text) {
+    const body = String(text ?? '').trim();
+    if (!body) return false;
+    const fences = (body.match(/```/g) || []).length;
+    if (fences % 2 === 1) return true;
+    return TRUNC_TAIL.test(body);
+}
+
+/** 拿酒馆的事件总线（JSR 的流式事件是通过 ST eventSource 发的）。 */
+function eventBus() {
+    try {
+        const bus = c()?.eventSource;
+        if (bus && typeof bus.on === 'function' && typeof bus.removeListener === 'function') return bus;
+    } catch { /* ignore */ }
+    return null;
+}
+
+/** 空正文诊断，口径照 Au：先分清「有思考没正文」还是「什么都没收到」。 */
+export function emptyBodyMessage({ reasoningChars = 0, mode = 'preset' } = {}) {
+    const presetHint = mode === 'preset'
+        ? '当前已是「读取预设」模式，检查预设破限强度与酒馆「最大回复长度」（建议 8192 以上，防止被思考吃光）。'
+        : '可以切到 preset 模式（gen.mode）带上酒馆破限预设，并把酒馆「最大回复长度」调到 8192 以上。';
+    if (reasoningChars > 0) {
+        return `已收到模型思考过程（约 ${reasoningChars} 字），但正文为空。常见原因：① 酒馆「最大回复长度」偏小，被思考耗尽；② 接口安全软截断（题材相关）；③ 预设把回复引到了角色扮演却被护栏拦住。${presetHint} 也可以给 maxTokens 显式放量后重试。`;
+    }
+    return `模型没有返回任何正文（连思考也没有）。常见原因：① 接口空包或反代截断；② 酒馆「最大回复长度」被设成很小的值；③ 预设/破限把输出吃掉。${presetHint} 可直接重试，或用 maxTokens 显式指定输出上限。`;
+}
+
 /**
  * 真正发请求。mode=preset 需要酒馆助手 generate()；mode=isolated 需要 generateRaw()。
- * 返回 { text, mode, preset, via }，via 说明实际用了哪个函数，便于诊断。
+ *
+ * v1.54 把「Au-角色创作台 5.9」的稳健性搬了过来：
+ *   - 一律 should_stream，边收边攒；返回值是空串/详情对象时用攒到的流式文本兜底
+ *     （这就是「明明有输出却显示无内容」的主因）；
+ *   - 监听 js_stream_token_received_* 与 js_reasoning_token_received_*，
+ *     按 generation_id 过滤，剥掉内联  thinking 段；
+ *   - 静默看门狗：timeoutSec 内没有任何事件就 stopGenerationById 并报错，
+ *     不会像以前那样卡到天荒地老；
+ *   - 空正文给出可操作诊断，不再返回空字符串让 Agent 自己猜；
+ *   - maxTokens 走 custom_api.max_tokens，防止预设里的 max_completion_tokens 太小把正文切半句。
+ *
+ * 返回 { text, mode, preset, via, chars, reasoningChars, streamed, truncated, truncationHint }。
  */
-export async function authorGenerate({ mode = 'isolated', system, input, prompts, guard, stream = false } = {}) {
+export async function authorGenerate({
+    mode = 'isolated', system, input, prompts, guard,
+    stream = true, maxTokens = 0, timeoutSec = 120, generationId,
+} = {}) {
     const m = GEN_MODES.includes(mode) ? mode : 'isolated';
     const api = thApi();
     if (!api) throw new Error(`需要酒馆助手（JS-Slash-Runner）4.x：${m} 模式依赖它的 generate/generateRaw`);
@@ -136,20 +220,105 @@ export async function authorGenerate({ mode = 'isolated', system, input, prompts
     if (typeof api[fnName] !== 'function') {
         throw new Error(`酒馆助手 v${api.getTavernHelperVersion?.() || '?'} 没有 ${fnName}，请升级 JSR 4.x`);
     }
+
     const config = m === 'preset'
-        ? buildPresetConfig({ system, input, prompts, guard, stream })
-        : buildIsolatedConfig({ system, input, prompts, stream });
-    // preset 模式删掉这三项，ordered_prompts 才由预设接管
+        ? buildPresetConfig({ system, input, prompts, guard: composeGuard(guard), stream: true })
+        : buildIsolatedConfig({ system, input, prompts, stream: true });
     if (m === 'preset') {
         delete config.ordered_prompts;
         delete config.max_chat_history;
         delete config.preset_name;
     }
-    const raw = await api[fnName](config);
+    const gid = String(generationId || `stagent-author-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    config.generation_id = gid;
+    config.should_stream = !!stream;
+
+    const cap = Math.max(0, Number(maxTokens) || 0);
+    if (cap > 0) {
+        // custom_api 在 JSR 里会被 JF() 摊成 generate_data.max_tokens，preset 与 raw 两条路都吃这套
+        config.custom_api = { ...(config.custom_api || {}), max_tokens: cap };
+    }
+
+    const bus = config.should_stream ? eventBus() : null;
+    let streamed = '';
+    let reasoningChars = 0;
+    let lastEventAt = Date.now();
+    const subs = [];
+    if (bus) {
+        const mine = id => !id || String(id) === gid;
+        // fully 事件给的是「当前完整文本」，incrementally 给的是「本次增量」，两种都要接
+        const onFully = (text, id) => {
+            if (!mine(id) || typeof text !== 'string') return;
+            lastEventAt = Date.now();
+            streamed = text;
+        };
+        const onDelta = (text, id) => {
+            if (!mine(id) || typeof text !== 'string') return;
+            lastEventAt = Date.now();
+            streamed += text;
+        };
+        const onReasoning = (text, id) => {
+            if (!mine(id) || typeof text !== 'string') return;
+            lastEventAt = Date.now();
+            reasoningChars = Math.max(reasoningChars, text.length);
+        };
+        subs.push(['js_stream_token_received_fully', onFully]);
+        subs.push(['js_stream_token_received_incrementally', onDelta]);
+        subs.push(['js_reasoning_token_received_fully', onReasoning]);
+        for (const [evt, fn] of subs) {
+            try { bus.on(evt, fn); } catch { /* 挂不上就只靠返回值 */ }
+        }
+    }
+
+    const limitMs = Math.max(1, Number(timeoutSec) || 120) * 1000;
+    let timer = null;
+    let timedOut = false;
+    let cancelReject = null;
+    // 超时必须能把 await 打断：JSR 的 generate() 在没有响应时不会自己 reject（旧版会一直挂着）
+    const cancelled = new Promise((_, reject) => { cancelReject = reject; });
+    if (bus) {
+        timer = setInterval(() => {
+            if (timedOut) return;
+            if (Date.now() - lastEventAt >= limitMs) {
+                timedOut = true;
+                try { api.stopGenerationById?.(gid); } catch { /* ignore */ }
+                try { api.stopAllGeneration?.(); } catch { /* ignore */ }
+                cancelReject?.(new Error('timeout'));
+            }
+        }, 250);
+    }
+
+    let raw;
+    const call = Promise.resolve(api[fnName](config));
+    call.catch(() => { /* race 之后由下面的分支决定报什么错，避免 unhandled rejection */ });
+    try {
+        raw = await Promise.race([call, cancelled]);
+    } catch (err) {
+        if (!timedOut) throw err;
+        const got = stripThinking(streamed).text.trim();
+        throw new Error(`连续 ${Math.round(limitMs / 1000)} 秒没收到有效响应，已中止本次生成${got ? `（已收到 ${got.length} 字，可调大 timeout 重试）` : ''}。`);
+    } finally {
+        if (timer) clearInterval(timer);
+        if (bus) for (const [evt, fn] of subs) { try { bus.removeListener(evt, fn); } catch { /* ignore */ } }
+    }
+
+    const direct = stripThinking(normalizeGenResult(raw)).text.trim();
+    const text = direct || stripThinking(streamed).text.trim();
+    const reasoning = reasoningChars || stripThinking(normalizeGenResult(raw)).thinking.length;
+    if (!text) throw new Error(emptyBodyMessage({ reasoningChars: reasoning, mode: m }));
+
+    const truncated = looksTruncated(text);
     return {
-        text: normalizeGenResult(raw),
+        text,
         mode: m,
         preset: m === 'preset' ? presetName() : null,
         via: fnName,
+        chars: text.length,
+        reasoningChars: reasoning,
+        streamed: !direct && !!text,
+        truncated,
+        truncationHint: truncated
+            ? '结尾像被切在半句（逗号/顿号/未闭合代码块）。多半是「最大回复长度」或预设 max_completion_tokens 不够：调大酒馆最大回复长度，或调用时给 maxTokens（例如 8192）。'
+            : '',
     };
 }

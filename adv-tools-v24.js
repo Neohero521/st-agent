@@ -7,7 +7,7 @@
  */
 import { settings } from './index-state.js';
 import { c } from './adv-lib-compat.js';
-import { authorGenerate, presetName, GEN_MODES } from './adv-lib-genmode.js';
+import { authorGenerate, presetName, GEN_MODES, composeGuard } from './adv-lib-genmode.js';
 import { genRaw } from './adv-lib-aux.js';
 
 function pickMode(v) {
@@ -48,29 +48,35 @@ async function genAuthor(a = {}) {
     if (!input) throw new Error('需要 input（要生成的那段输入）');
     const system = String(a.system ?? '');
     const mode = pickMode(a.mode) || (GEN_MODES.includes(settings.genPresetMode) ? settings.genPresetMode : 'isolated');
-    const guard = a.guard ? String(a.guard) : '';
+    const guard = composeGuard(a.guard);
+    const maxTokens = Math.max(0, Number(a.maxTokens ?? a.max_tokens ?? a.length) || 0);
+    const timeoutSec = Math.min(600, Math.max(20, Number(a.timeout ?? a.timeoutSec) || 120));
     try {
-        const r = await authorGenerate({ mode, system, input, guard });
+        const r = await authorGenerate({ mode, system, input, guard, maxTokens, timeoutSec });
         return {
             ok: true,
             mode: r.mode,
             preset: r.preset,
             via: r.via,
-            chars: r.text.length,
-            text: r.text.slice(0, 8000),
-            ...(r.text.length > 8000 ? { truncated: true } : {}),
+            chars: r.chars,
+            reasoning_chars: r.reasoningChars,
+            streamed: r.streamed,
+            text: r.text,
+            ...(r.truncated ? { truncated: true, truncation_hint: r.truncationHint } : {}),
         };
     } catch (err) {
         // isolated 不依赖酒馆助手：退回酒馆自己的 generateRaw（仍是纯净隔离，只是少了 overrides 细粒度控制）
         if (mode === 'isolated') {
-            const fb = await genRaw({ prompt: input, system, length: a.length });
+            const fb = await genRaw({ prompt: input, system: `${guard}${system ? `\n\n${system}` : ''}`, length: maxTokens || undefined });
+            const text = String(fb.text || '').trim();
+            if (!text) throw new Error('退回酒馆原生 generateRaw 也没拿到正文：检查 API 连接与酒馆「最大回复长度」（建议 8192+）。');
             return {
                 ok: true,
                 mode: 'isolated',
                 preset: null,
                 via: 'st.generateRaw',
-                chars: fb.chars,
-                text: String(fb.text || '').slice(0, 8000),
+                chars: text.length,
+                text,
                 fallbackReason: err?.message || String(err),
             };
         }
@@ -87,13 +93,14 @@ export const TOOLS = [
     },
     {
         name: 'gen.author', kind: 'write',
-        desc: '按写卡模式生成一段正文：不进聊天、不写角色卡。preset 走酒馆助手 generate（预设给文风与破限，卡/人设/世界书/聊天记录被 overrides 清空）；isolated 走 generateRaw（无酒馆助手时退回酒馆原生 generateRaw）。mode 省略则用 gen.mode 的当前设置；guard 会以 depth 0 注入到对话末尾当护栏。',
+        desc: '按写卡模式生成一段正文：不进聊天、不写角色卡。preset 走酒馆助手 generate（预设给文风与破限，卡/人设/世界书/聊天记录被 overrides 清空）；isolated 走 generateRaw（无酒馆助手时退回酒馆原生 generateRaw）。默认带「写卡模式说明」护栏（只出正文、不寒暄、不复述要求），并用流式事件兜底空返回；空正文给出可操作诊断，结尾被切半句会标 truncated。',
         params: {
             input: '要生成的输入（必填）',
             system: '系统提示（可选）',
             mode: 'preset | isolated（可选）',
-            guard: '末尾护栏提示（可选，仅 preset 模式注入）',
-            length: 'isolated 退回原生 generateRaw 时的输出上限',
+            guard: '额外护栏（可选，追加在默认护栏之后）',
+            maxTokens: '输出 token 上限（可选，走 custom_api.max_tokens；被截断时用它放量）',
+            timeout: '无响应超时秒数，默认 120（可选）',
         },
         run: a => genAuthor(a),
     },

@@ -94,7 +94,7 @@ test('authorGenerate：preset 走 generate，isolated 走 generateRaw', async ()
     assert.equal(p.via, 'generate');
     assert.equal(p.mode, 'preset');
     assert.equal(p.preset, '写卡预设');
-    assert.equal(p.text, '  预设模式的正文  ');
+    assert.equal(p.text, '预设模式的正文');
     const sent = calls.generate.at(-1);
     assert.equal('ordered_prompts' in sent, false);
     assert.equal(sent.overrides.char_description, '');

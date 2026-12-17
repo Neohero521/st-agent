@@ -229,11 +229,20 @@ export async function runAgent(task) {
 
             if (calls.length === 0) {
                 const cleanReply = stripToolMarkup(reply);
-                const shown = stripToolMarkup(final) || cleanReply || '（模型没有输出内容）';
-                draft.finalize({ keep: true, text: shown, reasoning: generated.reasoning });
+                const shown = stripToolMarkup(final) || cleanReply;
+                // 空正文：分清「只有思考」和「什么都没收到」，别只丢一句「模型没有输出内容」让用户猜
+                if (!shown.trim()) {
+                    const thought = String(generated.reasoning || '').trim().length;
+                    addLog('error', thought
+                        ? `第 ${steps} 步正文为空：已收到约 ${thought} 字思考，但正文 0 字。多半是「单次输出上限」被思考吃光（去设置里调到 16384），或接口安全软截断。本轮提问还在，可直接重发。`
+                        : `第 ${steps} 步什么都没收到（连思考也没有）：检查 API 连接 / 反代是否返回空包，或把「单次输出上限」调大后重试。`);
+                    appendTurn('assistant', thought ? `正文为空（思考 ${thought} 字）` : '未收到任何内容', 'error', '', { flush: false, render: false });
+                }
+                const text = shown || '（模型没有输出内容，见上方诊断）';
+                draft.finalize({ keep: true, text, reasoning: generated.reasoning });
                 messages.push({ role: 'assistant', content: cleanReply || '（模型没有输出内容）' });
                 finished = true;
-                finalText = shown;
+                finalText = text;
                 // 续写次数用完了还没闭合：说清楚是上限不够，而不是模型不想写了
                 if (detectTruncation(reply, settings.maxTokens).truncated) {
                     addLog('error', '回复结尾仍被切断：单次输出上限不够，把设置里的「单次输出上限」调到 16384，或让它分段写');
