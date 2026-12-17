@@ -24,23 +24,34 @@ export function buildPanel() {
     root.className = 'sta-root';
     root.innerHTML = html`
         <button class="sta-fab" title="ST Agent">
-            <span class="sta-fab-dot"></span>
+            <span class="sta-fab-mark" aria-hidden="true"></span>
             <span class="sta-fab-text">Agent</span>
+            <span class="sta-fab-dot"></span>
         </button>
         <section class="sta-panel" aria-hidden="true">
+            <div class="sta-panel-aurora" aria-hidden="true"></div>
             <header class="sta-header">
                 <div class="sta-brand">
-                    <div class="sta-logo">SA</div>
-                    <div>
-                        <div class="sta-title">ST Agent</div>
+                    <img class="sta-logo-img" src="${new URL('./assets/glyph-v2-256.png', import.meta.url).href}" alt="" />
+                    <div class="sta-brand-text">
+                        <div class="sta-title-row">
+                            <div class="sta-title">ST Agent</div>
+                            <span class="sta-ver">v?</span>
+                        </div>
                         <div class="sta-sub"><span class="sta-dot"></span><span class="sta-status">连接中…</span><span class="sta-plan-chip" hidden></span>
-                <span class="sta-sub-chip" hidden></span><span class="sta-ver">v?</span></div>
+                <span class="sta-sub-chip" hidden></span></div>
                     </div>
                 </div>
                 <div class="sta-head-actions">
-                    <button class="sta-icon-btn sta-sessions-btn" title="会话列表">☰</button>
-                    <button class="sta-icon-btn sta-gear" title="设置">⚙</button>
-                    <button class="sta-icon-btn sta-close" title="关闭">✕</button>
+                    <button class="sta-icon-btn sta-sessions-btn" title="会话列表" aria-label="会话列表">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+                    </button>
+                    <button class="sta-icon-btn sta-gear" title="设置" aria-label="设置">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.5.68.87 1.22 1.03H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg>
+                    </button>
+                    <button class="sta-icon-btn sta-close" title="关闭" aria-label="关闭">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
                 </div>
             </header>
             <div class="sta-log" role="log"></div>
@@ -64,7 +75,9 @@ export function buildPanel() {
                         <div class="sta-drawer-title">设置</div>
                         <div class="sta-drawer-sub">改动即时生效并保存</div>
                     </div>
-                    <button class="sta-icon-btn sta-drawer-close" title="收起">✕</button>
+                    <button class="sta-icon-btn sta-drawer-close" title="收起" aria-label="收起设置">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
                 </div>
 
                 <div class="sta-group">
@@ -175,7 +188,9 @@ export function buildPanel() {
                 <div class="sta-sessions-head">
                     <span class="sta-sessions-title">会话</span>
                     <span class="sta-sessions-count"></span>
-                    <button class="sta-icon-btn sta-sessions-close" title="收起">✕</button>
+                    <button class="sta-icon-btn sta-sessions-close" title="收起" aria-label="收起会话">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                    </button>
                 </div>
                 <div class="sta-sessions-list" role="list"></div>
                 <div class="sta-sessions-foot">

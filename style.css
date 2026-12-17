@@ -1,414 +1,1274 @@
-/* ST Agent - panel styles: dark glass + gold gradient */
-
-:root {
-    --sta-gold: #d8b26a;
-    --sta-gold-2: #f3d9a3;
-    --sta-ink: #0d0f14;
-    --sta-panel: rgba(15, 18, 24, 0.94);
-    --sta-line: rgba(216, 178, 106, 0.22);
-    --sta-text: #e8e4dc;
-    --sta-muted: #8f8a80;
-    --sta-ok: #7fd1a8;
-    --sta-fail: #e08a8a;
-}
+/* ============================================================
+   ST Agent · Obsidian Gold Console v1.60
+   全部样式限定在 .sta-root / body.sta-lock，不污染酒馆宿主。
+   ============================================================ */
 
 .sta-root {
+    --sta-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --sta-mono: "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Consolas,
+        "Liberation Mono", monospace;
+
+    --sta-bg-0: #07090e;
+    --sta-bg-1: #0c1018;
+    --sta-bg-2: #111724;
+    --sta-bg-3: #171f30;
+    --sta-surface: rgba(18, 24, 37, 0.82);
+    --sta-surface-strong: rgba(13, 18, 29, 0.96);
+    --sta-surface-soft: rgba(255, 255, 255, 0.045);
+    --sta-surface-hover: rgba(255, 255, 255, 0.075);
+    --sta-line: rgba(226, 205, 158, 0.13);
+    --sta-line-strong: rgba(226, 205, 158, 0.24);
+    --sta-line-cool: rgba(151, 173, 214, 0.13);
+
+    --sta-gold-100: #f8e7bd;
+    --sta-gold-200: #efd493;
+    --sta-gold-300: #ddb968;
+    --sta-gold-400: #c99a45;
+    --sta-gold-500: #a9782e;
+    --sta-gold-gradient: linear-gradient(135deg, #f6e3b4 0%, #d9b56a 42%, #a9782e 100%);
+    --sta-gold-soft: rgba(218, 181, 106, 0.13);
+    --sta-gold-glow: rgba(218, 181, 106, 0.24);
+
+    --sta-text-1: #f3efe6;
+    --sta-text-2: #c8c4b8;
+    --sta-text-3: #8e929f;
+    --sta-text-4: #686e7d;
+
+    --sta-green: #82d6a4;
+    --sta-green-soft: rgba(91, 196, 139, 0.13);
+    --sta-blue: #9cc8ff;
+    --sta-blue-soft: rgba(112, 164, 255, 0.13);
+    --sta-amber: #e8bd67;
+    --sta-amber-soft: rgba(232, 189, 103, 0.14);
+    --sta-red: #ff8f8f;
+    --sta-red-soft: rgba(255, 111, 111, 0.13);
+    --sta-purple: #c8a7ff;
+    --sta-purple-soft: rgba(178, 139, 255, 0.13);
+
+    --sta-r-xs: 9px;
+    --sta-r-sm: 12px;
+    --sta-r-md: 16px;
+    --sta-r-lg: 22px;
+    --sta-r-xl: 28px;
+
+    --sta-shadow-panel: 0 28px 90px rgba(0, 0, 0, 0.62), 0 2px 18px rgba(0, 0, 0, 0.38);
+    --sta-shadow-card: 0 10px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    --sta-shadow-gold: 0 10px 30px rgba(185, 132, 45, 0.24);
+    --sta-ease: cubic-bezier(.22, 1, .36, 1);
+
     position: fixed;
-    inset: 0;
-    /* v1.48：显式宽高，避免个别移动/横屏 webview 下 inset 纵向拉伸塌缩（height:0） */
-    width: 100vw;
-    height: 100vh;
-    height: 100dvh;
-    pointer-events: none;
-    /* v1.48：抬到第三方悬浮球（如角色生成器 z=100004）之上，避免移动端全屏面板被遮挡；
-       空白区 pointer-events:none 穿透，只有面板/悬浮球拦截点击。 */
+    inset: auto;
     z-index: 1000000;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    width: 0;
+    height: 0;
+    color: var(--sta-text-1);
+    font-family: var(--sta-font);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
 }
 
-/* 悬浮球 */
-.sta-fab {
-    position: absolute;
-    right: 22px;
-    bottom: 26px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 18px 12px 14px;
-    border: 1px solid var(--sta-line);
-    border-radius: 999px;
-    background: linear-gradient(135deg, rgba(30, 33, 43, 0.92), rgba(14, 16, 21, 0.92));
-    color: var(--sta-gold-2);
-    font-size: 13px;
-    letter-spacing: 0.08em;
-    cursor: pointer;
-    pointer-events: auto;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s, opacity 0.28s;
-    backdrop-filter: blur(12px);
+.sta-root *,
+.sta-root *::before,
+.sta-root *::after {
+    box-sizing: border-box;
 }
 
-.sta-fab:hover {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(216, 178, 106, 0.35);
+.sta-root button,
+.sta-root input,
+.sta-root select,
+.sta-root textarea {
+    font: inherit;
 }
 
-.sta-fab-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, #fff3d0, var(--sta-gold));
-    box-shadow: 0 0 10px rgba(216, 178, 106, 0.9);
+.sta-root button {
+    -webkit-tap-highlight-color: transparent;
 }
 
-.sta-fab-text { font-weight: 600; }
+/* 组件类自带 display 时，仍必须尊重 hidden 属性（chip/按钮/抽屉都会遇到） */
+.sta-root [hidden] {
+    display: none !important;
+}
 
-.sta-root.sta-panel-open .sta-fab { opacity: 0; pointer-events: none; transform: scale(0.9); }
-
-/* 面板 */
-.sta-panel {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(420px, 100vw);
-    display: flex;
-    flex-direction: column;
-    background: var(--sta-panel);
-    border-left: 1px solid var(--sta-line);
-    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(18px) saturate(1.15);
-    transform: translateX(103%);
-    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: auto;
+body.sta-lock {
     overflow: hidden;
 }
 
-.sta-panel.sta-open { transform: translateX(0); }
+/* ------------------------------ FAB ------------------------------ */
 
-.sta-panel::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 160px;
-    background: radial-gradient(120% 100% at 100% 0%, rgba(216, 178, 106, 0.16), transparent 70%);
-    pointer-events: none;
+.sta-fab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 46px;
+    padding: 7px 15px 7px 8px;
+    border: 1px solid var(--sta-line-strong);
+    border-radius: 999px;
+    color: #fff6df;
+    background:
+        linear-gradient(135deg, rgba(38, 31, 19, .94), rgba(13, 17, 27, .94)),
+        var(--sta-gold-gradient);
+    box-shadow: 0 14px 38px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 235, 180, .05) inset,
+        0 8px 26px rgba(185, 132, 45, .18);
+    backdrop-filter: blur(18px) saturate(1.25);
+    cursor: pointer;
+    transition: transform .24s var(--sta-ease), box-shadow .24s var(--sta-ease), opacity .2s;
+    animation: sta-fab-in .42s var(--sta-ease) both;
 }
 
-.sta-header {
+.sta-fab:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, .58), var(--sta-shadow-gold);
+}
+
+.sta-fab:active {
+    transform: translateY(0) scale(.98);
+}
+
+.sta-fab-mark {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 50%;
+    background: url("./assets/glyph-v2-256.png") center / contain no-repeat;
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .45));
+}
+
+.sta-fab-text {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.sta-fab-dot {
+    width: 7px;
+    height: 7px;
+    margin-left: 1px;
+    border-radius: 50%;
+    background: var(--sta-green);
+    box-shadow: 0 0 0 4px rgba(130, 214, 164, .12), 0 0 12px rgba(130, 214, 164, .7);
+    animation: sta-dot-breathe 2.4s ease-in-out infinite;
+}
+
+.sta-panel-open .sta-fab {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px) scale(.94);
+}
+
+/* ------------------------------ Panel ------------------------------ */
+
+.sta-panel {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    bottom: 14px;
+    width: min(448px, calc(100vw - 28px));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    border: 1px solid var(--sta-line-strong);
+    border-radius: var(--sta-r-xl);
+    background:
+        radial-gradient(120% 52% at 100% 0%, rgba(207, 166, 91, .12), transparent 58%),
+        linear-gradient(180deg, rgba(17, 22, 34, .97), rgba(8, 11, 18, .985));
+    box-shadow: var(--sta-shadow-panel);
+    backdrop-filter: blur(28px) saturate(1.2);
+    transform: translateX(calc(100% + 34px));
+    opacity: 0;
+    pointer-events: none;
+    transition: transform .38s var(--sta-ease), opacity .24s ease;
+}
+
+.sta-panel.sta-open {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.sta-panel-aurora {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 190px;
+    pointer-events: none;
+    background:
+        radial-gradient(58% 80% at 88% -18%, rgba(232, 196, 121, .16), transparent 70%),
+        radial-gradient(46% 70% at 8% -28%, rgba(112, 145, 255, .1), transparent 72%);
+    mask-image: linear-gradient(to bottom, #000, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+    z-index: 0;
+}
+
+.sta-header,
+.sta-log,
+.sta-approval,
+.sta-composer,
+.sta-drawer,
+.sta-sessions {
     position: relative;
+    z-index: 1;
+}
+
+/* ------------------------------ Header ------------------------------ */
+
+.sta-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 14px 12px 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    gap: 12px;
+    padding: 16px 16px 13px;
+    border-bottom: 1px solid var(--sta-line);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent);
 }
 
-.sta-brand { display: flex; align-items: center; gap: 10px; }
+.sta-brand {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 11px;
+}
 
-.sta-logo {
-    width: 34px;
-    height: 34px;
-    display: grid;
-    place-items: center;
-    border-radius: 11px;
-    background: linear-gradient(145deg, #2a2f3d, #15181f);
+.sta-logo-img {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 13px;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .42));
+}
+
+.sta-brand-text {
+    min-width: 0;
+}
+
+.sta-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.sta-title {
+    font-size: 15.5px;
+    font-weight: 750;
+    letter-spacing: .015em;
+    color: #fff8e8;
+    white-space: nowrap;
+}
+
+.sta-ver {
+    flex: none;
+    padding: 2px 6px;
     border: 1px solid var(--sta-line);
-    color: var(--sta-gold-2);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    color: var(--sta-gold-200);
+    background: rgba(218, 181, 106, .08);
+    font-family: var(--sta-mono);
+    font-size: 9.5px;
+    line-height: 1.45;
 }
 
-.sta-title { color: var(--sta-text); font-size: 14px; font-weight: 600; letter-spacing: 0.04em; }
-.sta-sub { display: flex; align-items: center; gap: 6px; margin-top: 2px; color: var(--sta-muted); font-size: 11px; }
+.sta-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 3px;
+    color: var(--sta-text-3);
+    font-size: 11.5px;
+    line-height: 1.4;
+}
 
 .sta-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--sta-ok);
-    box-shadow: 0 0 8px rgba(127, 209, 168, 0.7);
+    background: var(--sta-green);
+    box-shadow: 0 0 0 3px rgba(130, 214, 164, .1);
 }
 
-.sta-root.sta-offline .sta-dot { background: var(--sta-fail); box-shadow: 0 0 8px rgba(224, 138, 138, 0.7); }
+.sta-offline .sta-dot {
+    background: var(--sta-red);
+    box-shadow: 0 0 0 3px rgba(255, 143, 143, .1);
+}
 
-.sta-head-actions { display: flex; gap: 6px; }
+.sta-status {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sta-plan-chip,
+.sta-sub-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 19px;
+    padding: 0 7px;
+    border: 1px solid var(--sta-line);
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1;
+}
+
+.sta-plan-chip {
+    color: var(--sta-gold-200);
+    background: var(--sta-gold-soft);
+    border-color: rgba(221, 185, 104, .22);
+}
+
+.sta-plan-chip.sta-plan-approved { color: var(--sta-green); background: var(--sta-green-soft); border-color: rgba(130, 214, 164, .22); }
+.sta-plan-chip.sta-plan-rejected { color: var(--sta-red); background: var(--sta-red-soft); border-color: rgba(255, 143, 143, .22); }
+.sta-plan-chip.sta-plan-pending { color: var(--sta-amber); background: var(--sta-amber-soft); border-color: rgba(232, 189, 103, .24); }
+
+.sta-sub-chip {
+    color: var(--sta-blue);
+    background: var(--sta-blue-soft);
+    border-color: rgba(156, 200, 255, .2);
+}
+
+.sta-head-actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+}
 
 .sta-icon-btn {
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
     border: 1px solid transparent;
+    border-radius: 11px;
+    color: var(--sta-text-3);
     background: transparent;
-    color: var(--sta-muted);
     cursor: pointer;
-    font-size: 13px;
-    transition: 0.2s;
+    transition: color .18s, background .18s, border-color .18s, transform .18s;
 }
 
-.sta-icon-btn:hover { color: var(--sta-gold-2); background: rgba(255, 255, 255, 0.06); border-color: var(--sta-line); }
+.sta-icon-btn svg {
+    width: 17px;
+    height: 17px;
+}
 
-/* 日志区 */
+.sta-icon-btn:hover {
+    color: var(--sta-gold-100);
+    border-color: var(--sta-line);
+    background: var(--sta-surface-hover);
+}
+
+.sta-icon-btn:active { transform: scale(.94); }
+
+/* ------------------------------ Log ------------------------------ */
+
 .sta-log {
-    position: relative;
-    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
-    padding: 16px 14px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    scroll-behavior: smooth;
+    overscroll-behavior: contain;
+    padding: 18px 15px 8px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(218, 181, 106, .22) transparent;
 }
 
-.sta-log::-webkit-scrollbar { width: 6px; }
-.sta-log::-webkit-scrollbar-thumb { background: rgba(216, 178, 106, 0.25); border-radius: 999px; }
+.sta-log::-webkit-scrollbar,
+.sta-drawer::-webkit-scrollbar,
+.sta-sessions-list::-webkit-scrollbar,
+.sta-plan-body::-webkit-scrollbar,
+.sta-tool-result pre::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+.sta-log::-webkit-scrollbar-thumb,
+.sta-drawer::-webkit-scrollbar-thumb,
+.sta-sessions-list::-webkit-scrollbar-thumb,
+.sta-plan-body::-webkit-scrollbar-thumb,
+.sta-tool-result pre::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(218, 181, 106, .2);
+}
 
 .sta-log-item {
-    border-radius: 12px;
-    padding: 9px 11px;
-    font-size: 12.5px;
-    line-height: 1.6;
-    color: var(--sta-text);
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    animation: sta-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    position: relative;
+    margin: 0 0 11px;
+    padding: 11px 13px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: var(--sta-r-md);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .018));
+    box-shadow: var(--sta-shadow-card);
+    animation: sta-message-in .32s var(--sta-ease) both;
+    overflow-wrap: anywhere;
     word-break: break-word;
-    white-space: pre-wrap;
-}
-
-@keyframes sta-in {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
 }
 
 .sta-log-head {
-    font-size: 10px;
-    letter-spacing: 0.1em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+    color: var(--sta-text-3);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .08em;
     text-transform: uppercase;
-    color: var(--sta-muted);
-    margin-bottom: 3px;
 }
 
-.sta-user { background: linear-gradient(135deg, rgba(216, 178, 106, 0.16), rgba(216, 178, 106, 0.05)); border-color: var(--sta-line); }
-.sta-user .sta-log-head { color: var(--sta-gold); }
-
-.sta-plan { border-style: dashed; border-color: rgba(216, 178, 106, 0.35); color: #d9d2c3; }
-
-/* 重载后回放的计划行：和运行时的 .sta-plan 同一视觉语言，只是收起左边框 */
-.sta-plan-line {
-    border-left: 2px solid rgba(216, 178, 106, 0.45);
-    color: #d9d2c3;
-    background: rgba(216, 178, 106, 0.045);
-}
-.sta-plan-line .sta-log-head { color: var(--sta-gold); }
-
-.sta-tool { background: rgba(255, 255, 255, 0.025); }
-.sta-tool-ok { border-left: 2px solid var(--sta-ok); }
-.sta-tool-fail { border-left: 2px solid var(--sta-fail); }
-.sta-denied { opacity: 0.75; }
-
-.sta-final { background: linear-gradient(160deg, rgba(216, 178, 106, 0.12), rgba(255, 255, 255, 0.02)); border-color: rgba(216, 178, 106, 0.4); }
-.sta-final .sta-log-head { color: var(--sta-gold-2); }
-
-.sta-error { border-color: rgba(224, 138, 138, 0.45); color: #f0b9b9; }
-
-.sta-stream { opacity: 0.85; }
-
-.sta-tool-result { margin-top: 6px; }
-.sta-tool-result summary { cursor: pointer; font-size: 11px; color: var(--sta-gold); }
-.sta-tool-result pre {
-    margin: 6px 0 0;
-    max-height: 220px;
-    overflow: auto;
-    padding: 8px;
-    border-radius: 8px;
-    background: rgba(0, 0, 0, 0.42);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    font-size: 11px;
+.sta-log-body {
+    color: var(--sta-text-2);
+    font-size: 13.5px;
     white-space: pre-wrap;
 }
 
-/* 审批条 */
-.sta-approval {
-    margin: 0 12px 8px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, rgba(216, 178, 106, 0.14), rgba(216, 178, 106, 0.04));
-    border: 1px solid rgba(216, 178, 106, 0.4);
-}
-.sta-approval-text { font-size: 11.5px; color: var(--sta-text); margin-bottom: 8px; word-break: break-all; }
-.sta-approval-actions { display: flex; gap: 8px; justify-content: flex-end; }
-
-/* 输入区 */
-.sta-composer {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
-    padding: 10px 12px calc(16px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    background: rgba(10, 12, 16, 0.5);
+.sta-log-item.sta-user {
+    margin-left: 34px;
+    border-color: rgba(221, 185, 104, .22);
+    background:
+        linear-gradient(135deg, rgba(232, 201, 132, .18), rgba(169, 120, 46, .12)),
+        rgba(20, 24, 33, .8);
 }
 
-.sta-input {
-    flex: 1;
-    min-height: 40px;
-    max-height: 160px;
-    resize: none;
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--sta-text);
-    font-size: 12.5px;
-    line-height: 1.5;
-    outline: none;
-    transition: 0.24s;
-    font-family: inherit;
+.sta-user .sta-log-head { color: var(--sta-gold-200); }
+.sta-user .sta-log-body { color: #fff5dd; }
+
+.sta-log-item.sta-final {
+    margin-right: 18px;
+    border-color: rgba(221, 185, 104, .2);
+    background:
+        radial-gradient(90% 120% at 0% 0%, rgba(221, 185, 104, .09), transparent 62%),
+        rgba(15, 20, 31, .9);
 }
 
-.sta-input:focus { border-color: rgba(216, 178, 106, 0.55); box-shadow: 0 0 0 3px rgba(216, 178, 106, 0.12); }
-.sta-input::placeholder { color: #6f6a62; }
+.sta-final .sta-log-head { color: var(--sta-gold-200); }
+.sta-final .sta-log-body { color: #ece7da; }
 
-.sta-composer-actions { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-
-.sta-btn {
-    padding: 9px 14px;
-    border-radius: 11px;
-    border: 1px solid transparent;
-    font-size: 12px;
-    cursor: pointer;
-    transition: 0.24s;
-    white-space: nowrap;
-    font-family: inherit;
+.sta-log-item.sta-tool {
+    padding: 9px 11px;
+    border-color: var(--sta-line-cool);
+    background: rgba(12, 17, 27, .72);
+    box-shadow: none;
 }
 
-.sta-btn.primary {
-    color: #1a1409;
-    background: linear-gradient(135deg, var(--sta-gold-2), var(--sta-gold));
-    box-shadow: 0 6px 16px rgba(216, 178, 106, 0.22);
+.sta-tool .sta-log-head {
+    margin-bottom: 3px;
+    color: #aab3c5;
+    font-family: var(--sta-mono);
+    font-size: 10.5px;
+    letter-spacing: .02em;
+    text-transform: none;
 }
 
-.sta-btn.primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
-
-.sta-btn.ghost {
-    color: var(--sta-muted);
-    border-color: rgba(255, 255, 255, 0.1);
-    background: transparent;
-}
-
-.sta-btn.ghost:hover { color: var(--sta-text); border-color: var(--sta-line); }
-
-/* 设置抽屉 */
-.sta-drawer {
-    position: absolute;
-    inset: 0;
-    z-index: 3;
-    padding: 18px 16px;
-    background: rgba(12, 14, 19, 0.96);
-    backdrop-filter: blur(20px);
-    overflow-y: auto;
-    animation: sta-in 0.3s ease both;
-}
-
-.sta-drawer-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    color: var(--sta-gold-2);
-    font-size: 13px;
-    letter-spacing: 0.08em;
-}
-
-.sta-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 16px;
+.sta-tool .sta-log-body {
+    color: var(--sta-text-3);
+    font-family: var(--sta-mono);
     font-size: 11.5px;
-    color: var(--sta-muted);
-}
-
-.sta-field span { letter-spacing: 0.04em; }
-
-.sta-field select,
-.sta-field input[type="number"] {
-    padding: 9px 10px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.09);
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--sta-text);
-    font-size: 12px;
-    outline: none;
-}
-
-.sta-field.sta-switch { flex-direction: row; align-items: center; justify-content: space-between; }
-
-.sta-hint { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.06); font-size: 11px; color: var(--sta-muted); }
-
-/* 输出上限：说明文字 + 快捷档位 */
-.sta-field-tip {
-    margin-top: 2px;
-    font-size: 10.5px;
     line-height: 1.5;
-    color: rgba(216, 178, 106, 0.55);
 }
 
-.sta-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-
-.sta-chip {
-    padding: 3px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(216, 178, 106, 0.22);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--sta-muted);
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    font-family: inherit;
-    transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s;
+.sta-tool-ok { border-left: 2px solid rgba(130, 214, 164, .58); }
+.sta-tool-fail,
+.sta-log-item.sta-error {
+    border-color: rgba(255, 143, 143, .22);
+    border-left: 2px solid rgba(255, 111, 111, .72);
+    background: linear-gradient(180deg, rgba(255, 111, 111, .08), rgba(20, 14, 17, .72));
 }
 
-.sta-chip:hover { color: var(--sta-gold-2); border-color: rgba(216, 178, 106, 0.5); }
-
-.sta-chip.is-on {
-    color: #1a1409;
-    background: linear-gradient(135deg, var(--sta-gold-2), var(--sta-gold));
-    border-color: transparent;
-    box-shadow: 0 4px 12px rgba(216, 178, 106, 0.22);
-}
-
-/* ---------- v1.10：风险徽标 / 计划卡 / 思考行 / 流式光标 ---------- */
+.sta-error .sta-log-head { color: var(--sta-red); }
+.sta-error .sta-log-body { color: #ffd4d4; }
 
 .sta-risk-badge {
     display: inline-flex;
     align-items: center;
-    height: 16px;
+    height: 18px;
     padding: 0 6px;
-    border-radius: 5px;
-    border: 1px solid currentColor;
-    font-size: 10px;
-    letter-spacing: 0.06em;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: .03em;
     line-height: 1;
-    opacity: 0.9;
-    flex: 0 0 auto;
 }
 
-.sta-risk-1 { color: var(--sta-ok); }
-.sta-risk-2 { color: var(--sta-gold); }
-.sta-risk-3 { color: var(--sta-fail); }
+.sta-risk-1 { color: var(--sta-green); background: var(--sta-green-soft); border-color: rgba(130, 214, 164, .18); }
+.sta-risk-2 { color: var(--sta-amber); background: var(--sta-amber-soft); border-color: rgba(232, 189, 103, .2); }
+.sta-risk-3 { color: var(--sta-red); background: var(--sta-red-soft); border-color: rgba(255, 143, 143, .22); }
 
-/* 计划卡 */
-.sta-plan-card {
+.sta-tool-result,
+.sta-reasoning {
+    margin-top: 8px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: var(--sta-r-sm);
+    background: rgba(5, 8, 14, .52);
+    overflow: hidden;
+}
+
+.sta-tool-result summary,
+.sta-reasoning summary {
+    padding: 7px 9px;
+    color: var(--sta-text-3);
+    cursor: pointer;
+    user-select: none;
+    font-size: 11px;
+    list-style: none;
+}
+
+.sta-tool-result summary::-webkit-details-marker,
+.sta-reasoning summary::-webkit-details-marker { display: none; }
+
+.sta-tool-result summary::before {
+    content: "▸";
+    display: inline-block;
+    margin-right: 6px;
+    color: var(--sta-gold-300);
+    transition: transform .18s;
+}
+
+.sta-tool-result[open] summary::before { transform: rotate(90deg); }
+
+.sta-tool-result pre {
+    max-height: 260px;
+    margin: 0;
+    padding: 9px 10px 11px;
+    overflow: auto;
+    border-top: 1px solid var(--sta-line-cool);
+    color: #b9c2d4;
+    font-family: var(--sta-mono);
+    font-size: 10.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sta-refresh-note {
+    margin-top: 7px;
+    padding: 6px 8px;
+    border: 1px solid rgba(130, 214, 164, .16);
+    border-radius: 9px;
+    color: var(--sta-green);
+    background: var(--sta-green-soft);
+    font-size: 11px;
+}
+
+.sta-reasoning {
+    border-color: rgba(156, 200, 255, .14);
+    background: rgba(10, 16, 28, .5);
+}
+
+.sta-reasoning summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--sta-blue);
+}
+
+.sta-reasoning-glow {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sta-blue);
+    box-shadow: 0 0 10px rgba(156, 200, 255, .8);
+    animation: sta-dot-breathe 1.5s infinite;
+}
+
+.sta-reasoning-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sta-reasoning-body {
+    max-height: 220px;
+    overflow: auto;
+    padding: 9px 10px 11px;
+    border-top: 1px solid rgba(156, 200, 255, .12);
+    color: #9eabc2;
+    font-size: 11.5px;
+    white-space: pre-wrap;
+}
+
+.sta-reasoning-item {
+    padding: 8px 11px;
+    border-color: rgba(156, 200, 255, .12);
+    background: rgba(10, 15, 26, .55);
+}
+
+.sta-stream-tag {
+    margin-left: auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    color: var(--sta-blue);
+    background: var(--sta-blue-soft);
+    font-size: 9.5px;
+}
+
+.sta-caret {
+    display: inline-block;
+    width: 7px;
+    height: 15px;
+    margin-left: 3px;
+    border-radius: 2px;
+    background: var(--sta-gold-300);
+    vertical-align: -2px;
+    animation: sta-caret-blink 1s steps(2) infinite;
+}
+
+/* ------------------------------ Approval dock ------------------------------ */
+
+.sta-approval {
+    margin: 0 12px 9px;
+    padding: 13px;
+    border: 1px solid rgba(232, 189, 103, .28);
+    border-radius: var(--sta-r-md);
+    background:
+        radial-gradient(100% 130% at 0% 0%, rgba(232, 189, 103, .12), transparent 60%),
+        var(--sta-surface-strong);
+    box-shadow: 0 16px 42px rgba(0, 0, 0, .42), var(--sta-shadow-gold);
+    animation: sta-message-in .26s var(--sta-ease) both;
+}
+
+.sta-approval-title {
+    margin-bottom: 8px;
+    color: var(--sta-gold-100);
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.sta-approval-text {
+    color: var(--sta-text-2);
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sta-approval-list {
+    display: grid;
+    gap: 6px;
+    max-height: 210px;
+    margin: 9px 0 2px;
+    overflow: auto;
+    padding-right: 2px;
+}
+
+.sta-approval-row {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) auto minmax(0, 1.4fr);
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, .035);
+}
+
+.sta-approval-name {
+    overflow: hidden;
+    color: #e8e2d3;
+    font-family: var(--sta-mono);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sta-approval-target {
+    overflow: hidden;
+    color: var(--sta-text-3);
+    font-family: var(--sta-mono);
+    font-size: 10.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sta-approval-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 11px;
+}
+
+/* ------------------------------ Buttons / composer ------------------------------ */
+
+.sta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 15px;
+    border: 1px solid var(--sta-line);
+    border-radius: 12px;
+    color: var(--sta-text-2);
+    background: rgba(255, 255, 255, .045);
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 650;
+    transition: transform .16s var(--sta-ease), background .18s, border-color .18s,
+        color .18s, box-shadow .18s, opacity .18s;
+}
+
+.sta-btn:hover:not(:disabled) {
+    color: var(--sta-gold-100);
+    border-color: var(--sta-line-strong);
+    background: var(--sta-surface-hover);
+}
+
+.sta-btn:active:not(:disabled) { transform: scale(.97); }
+.sta-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.sta-btn.primary {
+    border-color: rgba(246, 227, 180, .34);
+    color: #241806;
+    background: var(--sta-gold-gradient);
+    box-shadow: 0 9px 24px rgba(185, 132, 45, .25), inset 0 1px 0 rgba(255, 255, 255, .42);
+}
+
+.sta-btn.primary:hover:not(:disabled) {
+    color: #1d1304;
+    filter: brightness(1.06);
+    box-shadow: 0 12px 30px rgba(185, 132, 45, .34);
+}
+
+.sta-btn.ghost {
+    background: rgba(255, 255, 255, .035);
+}
+
+.sta-composer {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--sta-line);
+    background:
+        linear-gradient(180deg, rgba(10, 14, 23, .72), rgba(8, 11, 18, .97)),
+        var(--sta-surface);
+}
+
+.sta-input {
+    display: block;
+    width: 100%;
+    max-height: 160px;
+    padding: 12px 14px;
+    border: 1px solid var(--sta-line);
+    border-radius: 17px;
+    outline: none;
+    color: var(--sta-text-1);
+    background: rgba(255, 255, 255, .045);
+    caret-color: var(--sta-gold-300);
+    font-size: 13.5px;
+    line-height: 1.55;
+    resize: none;
+    transition: border-color .18s, box-shadow .18s, background .18s;
+}
+
+.sta-input::placeholder { color: var(--sta-text-4); }
+
+.sta-input:focus {
+    border-color: rgba(221, 185, 104, .46);
+    background: rgba(255, 255, 255, .06);
+    box-shadow: 0 0 0 4px rgba(218, 181, 106, .1), 0 10px 30px rgba(0, 0, 0, .22);
+}
+
+.sta-composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.sta-send,
+.sta-stop {
+    min-width: 76px;
+    min-height: 38px;
+}
+
+.sta-stop {
+    color: #ffd2d2;
+    border-color: rgba(255, 143, 143, .24);
+    background: var(--sta-red-soft);
+}
+
+/* ------------------------------ Drawers ------------------------------ */
+
+.sta-drawer,
+.sta-sessions {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    background:
+        radial-gradient(110% 34% at 100% 0%, rgba(207, 166, 91, .1), transparent 58%),
+        linear-gradient(180deg, #0d1320, #090d16 58%, #080c14);
+    backdrop-filter: blur(30px);
+    animation: sta-drawer-in .28s var(--sta-ease) both;
+}
+
+.sta-drawer[hidden],
+.sta-sessions[hidden] { display: none; }
+
+.sta-drawer-head,
+.sta-sessions-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 17px 16px 13px;
+    border-bottom: 1px solid var(--sta-line);
+}
+
+.sta-drawer-title,
+.sta-sessions-title {
+    color: #fff6df;
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: .01em;
+}
+
+.sta-drawer-sub {
+    margin-top: 2px;
+    color: var(--sta-text-4);
+    font-size: 11px;
+}
+
+.sta-drawer {
+    overflow-y: auto;
+    padding: 0 14px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.sta-group {
+    margin-top: 14px;
+    padding: 13px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: var(--sta-r-lg);
+    background: linear-gradient(180deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .018));
+    box-shadow: var(--sta-shadow-card);
+}
+
+.sta-group-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 11px;
+    color: var(--sta-gold-200);
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.sta-group-title::before {
+    content: "";
+    width: 3px;
+    height: 13px;
+    border-radius: 999px;
+    background: var(--sta-gold-gradient);
+    box-shadow: 0 0 10px rgba(218, 181, 106, .35);
+}
+
+.sta-field {
+    display: grid;
+    gap: 7px;
+    margin: 11px 0;
+    color: var(--sta-text-2);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.sta-field:first-of-type { margin-top: 2px; }
+.sta-field:last-child { margin-bottom: 2px; }
+
+.sta-field input:not([type="checkbox"]),
+.sta-field select,
+.sta-field textarea {
+    width: 100%;
+    border: 1px solid var(--sta-line);
+    border-radius: 12px;
+    outline: none;
+    padding: 9px 11px;
+    color: var(--sta-text-1);
+    background: rgba(5, 8, 14, .48);
+    transition: border-color .18s, box-shadow .18s, background .18s;
+}
+
+.sta-field textarea {
+    resize: vertical;
+    min-height: 72px;
+    line-height: 1.55;
+}
+
+.sta-field select {
+    appearance: none;
+    background-image:
+        linear-gradient(45deg, transparent 50%, var(--sta-gold-300) 50%),
+        linear-gradient(135deg, var(--sta-gold-300) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 52%, calc(100% - 12px) 52%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 32px;
+}
+
+.sta-field input:focus,
+.sta-field select:focus,
+.sta-field textarea:focus {
+    border-color: rgba(221, 185, 104, .44);
+    box-shadow: 0 0 0 3px rgba(218, 181, 106, .09);
+    background: rgba(5, 8, 14, .66);
+}
+
+.sta-field select option {
+    color: var(--sta-text-1);
+    background: #111724;
+}
+
+.sta-field-tip,
+.sta-hint,
+.sta-selfcheck-out {
+    color: var(--sta-text-4);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+
+.sta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sta-chip {
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--sta-line);
+    border-radius: 999px;
+    color: var(--sta-text-3);
+    background: rgba(255, 255, 255, .035);
+    cursor: pointer;
+    font-family: var(--sta-mono);
+    font-size: 10.5px;
+    transition: all .18s var(--sta-ease);
+}
+
+.sta-chip:hover,
+.sta-chip.is-on {
+    color: var(--sta-gold-100);
+    border-color: rgba(221, 185, 104, .34);
+    background: var(--sta-gold-soft);
+}
+
+.sta-switch {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+}
+
+.sta-switch input[type="checkbox"] {
+    appearance: none;
+    position: relative;
+    width: 42px;
+    height: 24px;
+    margin: 0;
+    border: 1px solid var(--sta-line-strong);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .08);
+    cursor: pointer;
+    transition: background .2s, border-color .2s, box-shadow .2s;
+}
+
+.sta-switch input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #b9bec9;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, .38);
+    transition: transform .22s var(--sta-ease), background .2s;
+}
+
+.sta-switch input[type="checkbox"]:checked {
+    border-color: rgba(246, 227, 180, .36);
+    background: linear-gradient(135deg, rgba(232, 201, 132, .72), rgba(169, 120, 46, .82));
+    box-shadow: 0 0 0 3px rgba(218, 181, 106, .09);
+}
+
+.sta-switch input[type="checkbox"]:checked::after {
+    transform: translateX(18px);
+    background: #fff8e8;
+}
+
+.sta-selfcheck-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+.sta-selfcheck-row .sta-btn { min-height: 32px; padding: 0 12px; }
+
+.sta-selfcheck-out {
+    margin-top: 2px;
+    padding: 9px 10px;
+    border: 1px dashed var(--sta-line-cool);
+    border-radius: 11px;
+    background: rgba(5, 8, 14, .34);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.sta-hint {
+    margin: 9px 0;
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: rgba(156, 200, 255, .07);
+    border: 1px solid rgba(156, 200, 255, .12);
+}
+
+.sta-bridge-state { color: var(--sta-blue); }
+
+/* ------------------------------ Sessions ------------------------------ */
+
+.sta-sessions-count {
+    margin-left: auto;
+    margin-right: 4px;
+    color: var(--sta-text-4);
+    font-size: 11px;
+}
+
+.sta-sessions-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+}
+
+.sta-sess-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    padding: 11px 11px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: var(--sta-r-md);
+    background: rgba(255, 255, 255, .032);
+    cursor: pointer;
+    transition: border-color .18s, background .18s, transform .18s;
+    animation: sta-message-in .24s var(--sta-ease) both;
+}
+
+.sta-sess-item:hover {
+    border-color: var(--sta-line-strong);
+    background: var(--sta-surface-hover);
+    transform: translateY(-1px);
+}
+
+.sta-sess-item.is-active {
+    border-color: rgba(221, 185, 104, .3);
+    background:
+        linear-gradient(135deg, rgba(221, 185, 104, .13), rgba(255, 255, 255, .035)),
+        rgba(15, 20, 31, .8);
+}
+
+.sta-sess-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border: 1px solid var(--sta-line);
+    border-radius: 11px;
+    color: var(--sta-gold-200);
+    background: var(--sta-gold-soft);
+    font-size: 14px;
+}
+
+.sta-sess-mark svg {
+    width: 17px;
+    height: 17px;
+}
+
+.sta-sess-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.sta-sess-title {
+    overflow: hidden;
+    color: #ece6d8;
+    font-size: 13px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sta-sess-meta {
+    margin-top: 2px;
+    color: var(--sta-text-4);
+    font-size: 10.5px;
+}
+
+.sta-sess-del {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    color: var(--sta-text-4);
+    background: transparent;
+    cursor: pointer;
+    font-size: 11px;
+    transition: all .18s;
+}
+
+.sta-sess-del:hover,
+.sta-sess-del.is-confirm {
+    color: var(--sta-red);
+    border-color: rgba(255, 143, 143, .24);
+    background: var(--sta-red-soft);
+}
+
+.sta-sess-rename {
+    width: 100%;
+    border: 1px solid rgba(221, 185, 104, .45);
+    border-radius: 8px;
+    outline: none;
+    padding: 4px 7px;
+    color: var(--sta-text-1);
+    background: rgba(5, 8, 14, .8);
+}
+
+.sta-sessions-foot {
+    padding: 11px 12px calc(13px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--sta-line);
+}
+
+.sta-new-session { width: 100%; }
+
+.sta-sess-empty {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 54px 24px;
+    text-align: center;
+    color: var(--sta-text-3);
+}
+
+.sta-sess-empty-ico {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 6px;
+    border: 1px solid var(--sta-line);
+    border-radius: 20px;
+    color: var(--sta-gold-200);
+    background: var(--sta-gold-soft);
+    font-size: 24px;
+}
+
+.sta-sess-empty-sub { color: var(--sta-text-4); font-size: 11.5px; }
+
+/* ------------------------------ Empty state ------------------------------ */
+
+.sta-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 18px 10px 26px;
+    text-align: center;
+    animation: sta-empty-in .5s var(--sta-ease) both;
+}
+
+.sta-empty-hero {
+    width: 100%;
+    aspect-ratio: 1964 / 1200;
+    margin: 2px auto 12px;
+    border: 1px solid rgba(226, 205, 158, .14);
+    border-radius: 22px;
+    background:
+        radial-gradient(80% 90% at 50% 40%, rgba(218, 181, 106, .08), transparent 72%),
+        url("./assets/hero-v3.webp") center / cover no-repeat,
+        #070a11;
+    box-shadow: 0 22px 44px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .05);
+    overflow: hidden;
+}
+
+.sta-empty-eyebrow {
+    margin-top: 2px;
+    color: var(--sta-gold-200);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+}
+
+.sta-empty-title {
+    margin-top: 7px;
+    color: #fff7e6;
+    font-size: 23px;
+    font-weight: 800;
+    letter-spacing: .01em;
+    line-height: 1.25;
+    text-shadow: 0 8px 28px rgba(218, 181, 106, .16);
+}
+
+.sta-empty-desc {
+    max-width: 330px;
+    margin-top: 9px;
+    color: var(--sta-text-3);
+    font-size: 12.5px;
+    line-height: 1.75;
+}
+
+.sta-empty-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-top: 18px;
+}
+
+.sta-empty-chip {
+    min-height: 44px;
+    padding: 10px 11px;
     border: 1px solid var(--sta-line);
     border-radius: 14px;
-    padding: 12px 14px;
-    margin: 10px 0;
-    background: linear-gradient(158deg, rgba(216, 178, 106, 0.09), rgba(15, 18, 24, 0.55) 42%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    animation: sta-rise 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+    color: var(--sta-text-2);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, .052), rgba(255, 255, 255, .022));
+    box-shadow: var(--sta-shadow-card);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.35;
+    transition: transform .18s var(--sta-ease), border-color .18s, background .18s, color .18s;
+}
+
+.sta-empty-chip:hover {
+    transform: translateY(-2px);
+    color: var(--sta-gold-100);
+    border-color: rgba(221, 185, 104, .32);
+    background:
+        linear-gradient(180deg, rgba(221, 185, 104, .13), rgba(255, 255, 255, .035));
+}
+
+.sta-empty-chip:active { transform: translateY(0) scale(.98); }
+
+.sta-empty-foot {
+    margin-top: 17px;
+    color: var(--sta-text-4);
+    font-size: 10px;
+    letter-spacing: .04em;
+}
+
+/* ------------------------------ Plan cards ------------------------------ */
+
+.sta-plan-card {
+    border-color: rgba(221, 185, 104, .25);
+    background:
+        radial-gradient(100% 100% at 0% 0%, rgba(221, 185, 104, .1), transparent 58%),
+        rgba(14, 19, 30, .92);
 }
 
 .sta-plan-head {
@@ -418,1490 +1278,244 @@
     margin-bottom: 8px;
 }
 
-.sta-plan-icon { color: var(--sta-gold); font-size: 12px; }
-.sta-plan-title { font-size: 11px; letter-spacing: 0.14em; color: var(--sta-gold-2); text-transform: uppercase; }
-.sta-plan-body { font-size: 12.5px; line-height: 1.6; color: var(--sta-text); white-space: pre-wrap; }
-.sta-plan-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-
-.sta-plan-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 9px;
+.sta-plan-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
     border-radius: 9px;
-    background: rgba(255, 255, 255, 0.035);
-    font-size: 12px;
+    color: #241806;
+    background: var(--sta-gold-gradient);
+    font-size: 13px;
 }
 
-.sta-plan-idx { color: var(--sta-muted); font-size: 11px; flex: 0 0 auto; }
-.sta-plan-tool { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--sta-gold-2); flex: 0 0 auto; }
-.sta-plan-target { color: var(--sta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* 批处理明细：缩进 + 更淡，一眼看出"这里面有几条" */
-.sta-plan-sub {
-    margin-left: 18px;
-    padding: 4px 8px;
-    background: rgba(255, 255, 255, 0.018);
-    opacity: 0.86;
-}
-.sta-plan-sub .sta-plan-idx { color: rgba(216, 178, 106, 0.55); }
-.sta-plan-sub .sta-plan-tool { font-weight: 400; }
-
-.sta-plan-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.sta-plan-approved { border-color: rgba(127, 209, 168, 0.4); }
-.sta-plan-rejected { opacity: 0.68; }
-
-/* 思考行 */
-.sta-reasoning {
-    margin: 2px 0 8px;
-    padding-left: 9px;
-    border-left: 2px solid rgba(216, 178, 106, 0.32);
+.sta-plan-title {
+    color: var(--sta-gold-100);
+    font-size: 13px;
+    font-weight: 800;
 }
 
-/* 酒馆全局样式里有 details{display:block}，会盖掉 [hidden]，必须显式兜底 */
-.sta-reasoning[hidden] { display: none !important; }
-.sta-reasoning summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    list-style: none;
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--sta-muted);
-    outline: none;
-}
-.sta-reasoning summary::-webkit-details-marker { display: none; }
-
-.sta-reasoning-glow {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    flex: 0 0 auto;
-    background: var(--sta-gold);
-    animation: sta-pulse 1.4s ease-in-out infinite;
-}
-.sta-reasoning-done .sta-reasoning-glow { animation: none; background: var(--sta-ok); }
-
-.sta-reasoning-title {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-/* 生成中的摘要做鎏金扫光 */
-.sta-reasoning:not(.sta-reasoning-done) .sta-reasoning-title {
-    background: linear-gradient(90deg, var(--sta-muted) 0%, var(--sta-gold-2) 45%, var(--sta-muted) 90%);
-    background-size: 220% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: sta-shine 2.2s linear infinite;
-}
-
-.sta-reasoning-body {
-    margin-top: 6px;
-    max-height: 168px;
+.sta-plan-body {
+    max-height: 220px;
     overflow: auto;
+    padding: 9px 10px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: 11px;
+    color: var(--sta-text-2);
+    background: rgba(5, 8, 14, .4);
     font-size: 12px;
-    line-height: 1.62;
-    color: var(--sta-muted);
     white-space: pre-wrap;
 }
 
-.sta-reasoning-item { margin: 4px 0; }
-
-/* 流式光标 */
-.sta-caret {
-    display: inline-block;
-    width: 2px;
-    height: 1em;
-    margin-left: 2px;
-    vertical-align: -2px;
-    background: var(--sta-gold);
-    animation: sta-blink 1s steps(2, start) infinite;
-}
-
-.sta-stream-tag {
-    margin-left: 8px;
-    padding: 1px 5px;
-    border: 1px solid var(--sta-line);
-    border-radius: 4px;
-    font-size: 9px;
-    letter-spacing: 0.1em;
-    color: var(--sta-gold);
-    text-transform: uppercase;
-}
-
-/* 批次确认 */
-.sta-approval-batch .sta-approval-text {
-    max-height: 44vh;
-    overflow: auto;
-    white-space: normal;
-}
-.sta-approval-title { font-size: 12px; color: var(--sta-gold-2); margin-bottom: 8px; }
-.sta-approval-list { display: flex; flex-direction: column; gap: 6px; }
-.sta-approval-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 9px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.035);
-    font-size: 12px;
-}
-.sta-approval-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--sta-gold-2); flex: 0 0 auto; }
-.sta-approval-target { color: var(--sta-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-@keyframes sta-rise {
-    from { opacity: 0; transform: translateY(7px); }
-    to { opacity: 1; transform: none; }
-}
-@keyframes sta-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(216, 178, 106, 0.55); }
-    50% { box-shadow: 0 0 0 5px rgba(216, 178, 106, 0); }
-}
-@keyframes sta-shine {
-    from { background-position: 0% 50%; }
-    to { background-position: 200% 50%; }
-}
-@keyframes sta-blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-}
-
-/* 扩展菜单入口（移动端从魔杖菜单打开） */
-.sta-menu-item { cursor: pointer; }
-.sta-menu-item .extensionsMenuExtensionButton { color: var(--sta-gold); margin-right: 8px; }
-
-/* 面板打开时锁住背景滚动 */
-body.sta-lock { overflow: hidden; }
-
-/* ============================ 会话列表 ============================ */
-
-.sta-sessions {
-    position: absolute;
-    inset: 0;
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(180deg, rgba(216, 178, 106, 0.05), transparent 140px), #0e1117;
-    animation: sta-sess-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes sta-sess-in {
-    from { opacity: 0; transform: translateX(14px); }
-    to { opacity: 1; transform: none; }
-}
-
-.sta-sessions[hidden] { display: none; }
-
-.sta-sessions-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid rgba(216, 178, 106, 0.14);
-    background: radial-gradient(120% 140% at 100% 0%, rgba(216, 178, 106, 0.10), transparent 72%);
-}
-
-.sta-sessions-title {
-    font-size: 13px;
-    letter-spacing: 0.14em;
-    color: var(--sta-gold-2);
-    font-weight: 600;
-}
-
-.sta-sessions-count {
-    font-size: 11px;
-    color: var(--sta-muted);
-    padding: 1px 7px;
-    border: 1px solid rgba(216, 178, 106, 0.2);
-    border-radius: 999px;
-}
-
-.sta-sessions-head .sta-icon-btn { margin-left: auto; }
-
-.sta-sessions-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px 12px 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    scroll-behavior: smooth;
-}
-
-.sta-sessions-list::-webkit-scrollbar { width: 6px; }
-.sta-sessions-list::-webkit-scrollbar-thumb { background: rgba(216, 178, 106, 0.22); border-radius: 999px; }
-
-.sta-sess-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 12px 11px 14px;
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.025);
-    cursor: pointer;
-    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s, background 0.22s, box-shadow 0.22s;
-}
-
-.sta-sess-item:hover {
-    transform: translateY(-1px);
-    border-color: rgba(216, 178, 106, 0.35);
-    background: rgba(216, 178, 106, 0.06);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-}
-
-.sta-sess-item.is-active {
-    border-color: rgba(216, 178, 106, 0.55);
-    background: linear-gradient(90deg, rgba(216, 178, 106, 0.12), rgba(216, 178, 106, 0.03));
-    box-shadow: inset 3px 0 0 var(--sta-gold), 0 4px 16px rgba(0, 0, 0, 0.3);
-}
-
-.sta-sess-mark {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex: 0 0 auto;
-    background: rgba(216, 178, 106, 0.45);
-}
-
-.sta-sess-item.is-active .sta-sess-mark {
-    background: var(--sta-gold-2);
-    box-shadow: 0 0 8px rgba(243, 217, 163, 0.8);
-}
-
-.sta-sess-main { min-width: 0; flex: 1; }
-
-.sta-sess-title {
-    font-size: 13px;
-    color: var(--sta-text);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.45;
-}
-
-.sta-sess-item.is-active .sta-sess-title { color: var(--sta-gold-2); }
-
-.sta-sess-meta {
-    margin-top: 2px;
-    font-size: 11px;
-    color: var(--sta-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.sta-sess-del {
-    flex: 0 0 auto;
-    width: 26px;
-    height: 26px;
-    display: grid;
-    place-items: center;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--sta-muted);
-    font-size: 12px;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.2s, color 0.2s, border-color 0.2s, background 0.2s;
-}
-
-.sta-sess-item:hover .sta-sess-del { opacity: 1; }
-
-.sta-sess-del:hover {
-    color: var(--sta-fail);
-    border-color: rgba(224, 138, 138, 0.4);
-    background: rgba(224, 138, 138, 0.08);
-}
-
-.sta-sess-del.is-confirm {
-    opacity: 1;
-    width: auto;
-    padding: 0 8px;
-    color: #ffd9d9;
-    background: rgba(224, 138, 138, 0.22);
-    border-color: rgba(224, 138, 138, 0.6);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-}
-
-.sta-sess-rename {
-    width: 100%;
-    padding: 2px 6px;
-    border: 1px solid rgba(216, 178, 106, 0.5);
-    border-radius: 7px;
-    background: rgba(0, 0, 0, 0.35);
-    color: var(--sta-gold-2);
-    font-size: 13px;
-    font-family: inherit;
-    outline: none;
-}
-
-.sta-sess-empty {
-    margin: auto;
-    padding: 30px 10px;
-    text-align: center;
-    color: var(--sta-muted);
-    font-size: 12px;
+.sta-plan-list {
     display: grid;
     gap: 6px;
-    justify-items: center;
+    margin-top: 9px;
 }
 
-.sta-sess-empty-ico {
-    font-size: 26px;
-    color: rgba(216, 178, 106, 0.35);
+.sta-plan-row {
+    display: grid;
+    grid-template-columns: 28px minmax(0, .85fr) auto minmax(0, 1.3fr);
+    align-items: center;
+    gap: 7px;
+    padding: 7px 8px;
+    border: 1px solid var(--sta-line-cool);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .03);
+    font-size: 11px;
+}
+
+.sta-plan-row.sta-plan-sub {
+    margin-left: 16px;
+    background: rgba(255, 255, 255, .018);
+}
+
+.sta-plan-idx { color: var(--sta-text-4); font-family: var(--sta-mono); }
+.sta-plan-tool { color: #e8e2d3; font-family: var(--sta-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sta-plan-target { color: var(--sta-text-4); font-family: var(--sta-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sta-plan-items {
+    margin-top: 8px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    color: var(--sta-text-2);
+    background: rgba(255, 255, 255, .035);
+    font-size: 11.5px;
+    white-space: pre-wrap;
+}
+
+.sta-plan-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 11px;
+}
+
+.sta-plan-more {
+    margin-top: 8px;
+    min-height: 30px;
+    font-size: 11px;
+}
+
+.sta-plan-approved { border-color: rgba(130, 214, 164, .3); }
+.sta-plan-rejected { border-color: rgba(255, 143, 143, .28); opacity: .82; }
+
+/* ------------------------------ Replay summaries ------------------------------ */
+
+.sta-ops-summary .sta-log-body,
+.sta-plan-line .sta-log-body {
+    color: var(--sta-text-3);
+    font-family: var(--sta-mono);
+    font-size: 11.5px;
+}
+
+.sta-ops-line {
+    position: relative;
+    margin: 3px 0;
+    padding-left: 12px;
+    color: var(--sta-text-3);
+}
+
+.sta-ops-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: .68em;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--sta-gold-400);
+    opacity: .72;
+}
+
+.sta-plan-line {
+    border-color: rgba(221, 185, 104, .18);
+    background: rgba(221, 185, 104, .06);
+}
+
+.sta-sess-mark::before {
+    content: "◍";
+    font-size: 15px;
     line-height: 1;
 }
 
-.sta-sess-empty-sub { font-size: 11px; opacity: 0.75; }
-
-.sta-sessions-foot {
-    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid rgba(216, 178, 106, 0.14);
+/* 酒馆扩展设置页里的说明卡（宿主页面，不使用面板变量作用域） */
+.sta-settings-card code {
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: rgba(127, 127, 127, .16);
+    font-size: .92em;
 }
 
-.sta-sessions-foot .sta-btn { width: 100%; }
+/* ------------------------------ Host menu ------------------------------ */
 
-.sta-sessions-foot .sta-btn.primary {
-    color: var(--sta-gold-2);
-    background: linear-gradient(135deg, rgba(216, 178, 106, 0.16), rgba(216, 178, 106, 0.05));
-    border: 1px solid rgba(216, 178, 106, 0.42);
-    box-shadow: none;
-    letter-spacing: 0.06em;
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s, border-color 0.24s, box-shadow 0.24s;
+.sta-menu-item {
+    cursor: pointer;
 }
 
-.sta-sessions-foot .sta-btn.primary:hover {
-    background: linear-gradient(135deg, rgba(216, 178, 106, 0.26), rgba(216, 178, 106, 0.10));
-    border-color: rgba(243, 217, 163, 0.62);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(216, 178, 106, 0.18);
-    transform: translateY(-1px);
-}
+/* ------------------------------ Motion ------------------------------ */
 
-.sta-sessions-foot .sta-btn.primary:active { transform: translateY(0) scale(0.99); }
-
-/* 历史回放：动作摘要比其他日志更轻 */
-.sta-ops-summary {
-    border-color: rgba(216, 178, 106, 0.12) !important;
-    background: rgba(255, 255, 255, 0.02) !important;
-}
-
-.sta-ops-summary .sta-log-head { color: var(--sta-muted); }
-.sta-ops-summary .sta-log-body { color: var(--sta-muted); font-size: 11.5px; }
-
-
-/* 移动端：全屏 + 隐藏悬浮球（改走酒馆扩展菜单入口） */
-@media (max-width: 720px), (pointer: coarse) {
-    .sta-root { z-index: 20000; }
-    .sta-fab { display: none; }
-    .sta-panel {
-        width: 100vw;
-        height: 100dvh;
-        border-left: none;
-        border-top: 1px solid var(--sta-line);
-    }
-    .sta-header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
-    .sta-log { padding: 14px 12px 8px; }
-    .sta-log-item { font-size: 13px; }
-    .sta-composer { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
-}
-
-/* 写后刷新回执：淡淡一行，不抢内容 */
-.sta-refresh-note {
-    margin-top: 6px;
-    font-size: 11px;
-    color: var(--sta-ok, #8fc98f);
-    opacity: 0.85;
-}
-
-/* 版本徽标：手机上"我装的到底是哪一版"必须能一眼看到 */
-.sta-ver {
-    margin-left: auto;
-    padding: 1px 6px;
-    border-radius: 999px;
-    border: 1px solid var(--sta-line);
-    color: var(--sta-muted);
-    font-size: 10px;
-    letter-spacing: .2px;
-    line-height: 1.5;
-    opacity: .9;
-}
-
-/* 自检行：按钮 + 一行结论 */
-.sta-selfcheck-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-
-.sta-selfcheck-out {
-    margin: -2px 0 10px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    border: 1px dashed var(--sta-line);
-    color: var(--sta-muted);
-    font-size: 11px;
-    line-height: 1.6;
-    word-break: break-all;
-}
-
-/* 计划状态徽标（v1.22）：面板头部一行，手机端一眼看出「计划还没批」 */
-.sta-plan-chip {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 8px;
-    font-size: 10px;
-    line-height: 16px;
-    border: 1px solid rgba(212, 175, 55, 0.45);
-    color: #e8cf8a;
-    background: rgba(212, 175, 55, 0.12);
-    white-space: nowrap;
-}
-.sta-plan-chip.sta-plan-pending { color: #ffd35c; border-color: rgba(255, 211, 92, 0.7); animation: staPulse 1.6s ease-in-out infinite; }
-.sta-plan-chip.sta-plan-approved { color: #9de0a8; border-color: rgba(157, 224, 168, 0.5); background: rgba(157, 224, 168, 0.1); }
-.sta-plan-chip.sta-plan-rejected { color: #ff9b8a; border-color: rgba(255, 155, 138, 0.6); }
-@keyframes staPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
-
-/* 子任务徽标（v1.24）：有子任务在跑时才亮，跟计划徽标并排 */
-.sta-sub-chip {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 8px;
-    font-size: 10px;
-    line-height: 16px;
-    border: 1px solid rgba(120, 196, 255, 0.45);
-    color: #a8d5ff;
-    background: rgba(120, 196, 255, 0.12);
-    white-space: nowrap;
-    animation: staPulse 1.6s ease-in-out infinite;
-}
-
-/* ═══════════ v1.30 修复：计划审批条把面板压塌 ═══════════
-   症状：计划正文一长（几行到几十行 markdown），.sta-approval 作为 flex 子项不愿收缩，
-   把 .sta-log 挤成 0 高、自己顶出 .sta-panel 的 overflow:hidden 边界，
-   「允许 / 否」按钮被推到屏幕外，且没有任何区域可滚动 —— 整屏点不动。
-   修法：普通审批条限高 + 正文自己滚；计划卡改成浮层（脱离 flex 流），按钮永远钉在卡片底部。 */
-.sta-log { min-height: 0; }
-
-.sta-approval {
-    flex: 0 0 auto;
-    display: flex;
-    flex-direction: column;
-    max-height: 40vh;
-    overflow: hidden;
-}
-.sta-approval-text {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    padding-right: 2px;
-}
-.sta-approval-actions {
-    flex: 0 0 auto;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-/* 计划卡：从消息流里拿出来，浮在 composer 之上；正文 rolls，按钮钉底 */
-.sta-approval.sta-approval-plan {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-    margin: 0;
-    max-height: min(68vh, 600px);
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px;
-    border-radius: 16px;
-    background: linear-gradient(180deg, rgba(26, 29, 37, 0.98), rgba(13, 15, 20, 0.98));
-    border: 1px solid rgba(216, 178, 106, 0.45);
-    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(14px) saturate(1.1);
-    animation: sta-rise-plan 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes sta-rise-plan {
-    from { opacity: 0; transform: translateY(14px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-.sta-approval.sta-approval-plan .sta-approval-text { padding-right: 4px; }
-.sta-approval.sta-approval-plan .sta-plan-body { word-break: break-word; }
-.sta-approval.sta-approval-plan .sta-plan-items { flex: 0 0 auto; max-height: 30vh; overflow-y: auto; }
-.sta-plan-more {
-    margin-top: 6px;
-    width: 100%;
-    justify-content: center;
-}
-@media (max-width: 480px) {
-    .sta-approval.sta-approval-plan { left: 8px; right: 8px; max-height: 74vh; }
-}
-
-/* ═══════════ v1.29.2 修复：点了「允许」卡片也不消失 ═══════════
-   成因：v1.29.1 给 .sta-approval 加了 display:flex。作者样式（0,1,0）优先于浏览器自带的
-   [hidden]{display:none}（UA 样式），于是 box.hidden = true 完全失效 —— 卡片永远挂在面板底部，
-   用户点了批/否也没反应，看起来就是「一直在这里」。
-   兜底：凡靠 hidden 收起的元素统一 !important 隐藏。 */
-.sta-approval[hidden],
-.sta-drawer[hidden],
-.sta-sessions[hidden],
-.sta-plan-chip[hidden],
-.sta-sub-chip[hidden],
-.sta-stop[hidden] {
-    display: none !important;
-}
-
-/* ═══════════ v1.48 设计刷新：豆包风 · 移动优先 · 暗金质感 ═══════════
-   原则：只追加覆盖层，不删旧规则；用 .sta-root 提升特异性，避免 !important 泛滥。
-   参考写卡器 3.1.63 手机豆包风：胶囊 composer、消息气泡、安全区、visualViewport 键盘避让、
-   圆形发送键、按压反馈、reduced-motion 降级。 */
-:root {
-    --sta-bubble-user: linear-gradient(135deg, #e6c987 0%, #c9a24e 100%);
-    --sta-bubble-agent: rgba(255, 255, 255, 0.055);
-    --sta-radius-lg: 18px;
-    --sta-radius-md: 14px;
-    --sta-radius-sm: 10px;
-    --sta-shadow-panel: -24px 0 70px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(216, 178, 106, 0.10);
-    --sta-ease: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* ---------- 面板骨架：PC 右侧抽屉更精致 ---------- */
-.sta-root .sta-panel {
-    width: min(440px, 100vw);
-    border-left: 1px solid var(--sta-line);
-    box-shadow: var(--sta-shadow-panel);
-}
-.sta-root .sta-header {
-    position: relative;
-    z-index: 2;
-    padding: 13px 14px 12px 16px;
-    background: linear-gradient(180deg, rgba(15, 18, 24, 0.97), rgba(15, 18, 24, 0.84));
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.sta-root .sta-logo {
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 4px 14px rgba(216, 178, 106, 0.18);
-}
-.sta-root .sta-icon-btn {
-    transition: background 0.18s var(--sta-ease), color 0.18s var(--sta-ease), transform 0.12s var(--sta-ease);
-}
-.sta-root .sta-icon-btn:active { transform: scale(0.92); }
-
-/* 悬浮球：呼吸光点 + 更柔阴影 */
-.sta-root .sta-fab {
-    padding: 13px 20px 13px 15px;
-    border-radius: 999px;
-    background: linear-gradient(135deg, #242a3a, #12151d);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(216, 178, 106, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-.sta-root .sta-fab-dot { animation: sta-fab-breathe 2.6s ease-in-out infinite; }
-@keyframes sta-fab-breathe {
-    0%, 100% { box-shadow: 0 0 8px rgba(216, 178, 106, 0.75); }
-    50% { box-shadow: 0 0 16px rgba(243, 217, 163, 1); }
-}
-
-/* ---------- 消息流：气泡化 ---------- */
-.sta-root .sta-log {
-    gap: 12px;
-    padding: 18px 14px 12px;
-    background:
-        radial-gradient(120% 60% at 100% 0%, rgba(216, 178, 106, 0.05), transparent 60%),
-        transparent;
-}
-.sta-root .sta-log-item {
-    max-width: 88%;
-    padding: 10px 13px;
-    border-radius: var(--sta-radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    background: var(--sta-bubble-agent);
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
-    animation: sta-bubble-in 0.32s var(--sta-ease) both;
-    word-break: break-word;
-}
-@keyframes sta-bubble-in {
-    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+@keyframes sta-fab-in {
+    from { opacity: 0; transform: translateY(14px) scale(.94); }
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.sta-root .sta-log-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 4px;
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    opacity: 0.85;
-}
-.sta-root .sta-log-body { font-size: 13px; line-height: 1.68; }
 
-/* 用户：右对齐金色气泡 */
-.sta-root .sta-log-item.sta-user {
-    align-self: flex-end;
-    max-width: 86%;
-    background: var(--sta-bubble-user);
-    border-color: rgba(255, 235, 190, 0.55);
-    border-bottom-right-radius: 6px;
-    color: #2a2110;
-    box-shadow: 0 6px 18px rgba(201, 162, 78, 0.22);
-}
-.sta-root .sta-log-item.sta-user .sta-log-head { color: #5a4310; }
-.sta-root .sta-log-item.sta-user .sta-log-body { color: #2a2110; }
-
-/* Agent 最终回复：左对齐金边气泡 */
-.sta-root .sta-log-item.sta-final {
-    align-self: flex-start;
-    max-width: 92%;
-    background: linear-gradient(160deg, rgba(216, 178, 106, 0.16), rgba(255, 255, 255, 0.04));
-    border-color: rgba(216, 178, 106, 0.42);
-    border-bottom-left-radius: 6px;
-}
-/* 工具 / 计划 / 异常：宽卡片，保证 pre 与计划列表可读 */
-.sta-root .sta-log-item.sta-tool,
-.sta-root .sta-log-item.sta-plan,
-.sta-root .sta-log-item.sta-error,
-.sta-root .sta-log-item.sta-ops-summary { max-width: 96%; }
-.sta-root .sta-log-item.sta-tool { border-left: 2px solid rgba(127, 209, 168, 0.55); }
-.sta-root .sta-log-item.sta-tool-fail { border-left-color: rgba(224, 138, 138, 0.7); }
-.sta-root .sta-log-item.sta-error { border-color: rgba(224, 138, 138, 0.45); }
-
-/* 流式草稿：透明气泡 + 思考折叠 */
-.sta-root .sta-log-item.sta-stream {
-    background: rgba(255, 255, 255, 0.03);
-    border-style: dashed;
-}
-.sta-root .sta-caret {
-    display: inline-block;
-    width: 7px;
-    height: 15px;
-    margin-left: 2px;
-    vertical-align: -2px;
-    border-radius: 2px;
-    background: var(--sta-gold);
-    animation: sta-blink 0.9s steps(2, start) infinite;
+@keyframes sta-message-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-/* ---------- composer：胶囊容器 + 圆形发送键 ---------- */
-.sta-root .sta-composer {
-    display: flex;
-    flex-direction: row;
-    align-items: flex-end;
-    gap: 8px;
-    margin: 0 12px 12px;
-    padding: 7px 8px 7px 15px;
-    border-radius: 24px;
-    background: rgba(20, 23, 30, 0.88);
-    border: 1px solid rgba(216, 178, 106, 0.22);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    transition: border-color 0.2s var(--sta-ease), box-shadow 0.2s var(--sta-ease);
-}
-.sta-root .sta-composer:focus-within {
-    border-color: rgba(216, 178, 106, 0.55);
-    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42), 0 0 0 3px rgba(216, 178, 106, 0.12);
-}
-.sta-root .sta-input {
-    flex: 1 1 auto;
-    min-width: 0;
-    border: none;
-    background: transparent;
-    padding: 7px 4px;
-    font-size: 14px;
-    line-height: 1.55;
-    max-height: 140px;
-    box-shadow: none;
-}
-.sta-root .sta-input:focus { box-shadow: none; border: none; }
-.sta-root .sta-composer-actions {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
-}
-.sta-root .sta-composer .sta-btn {
-    min-width: 38px;
-    height: 38px;
-    padding: 0 15px;
-    border-radius: 999px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: transform 0.12s var(--sta-ease), filter 0.18s var(--sta-ease), background 0.18s;
-}
-.sta-root .sta-composer .sta-btn:active { transform: scale(0.94); }
-.sta-root .sta-composer .sta-btn.primary {
-    background: linear-gradient(135deg, var(--sta-gold-2), var(--sta-gold));
-    color: #241c0c;
-    border-color: transparent;
-    box-shadow: 0 6px 18px rgba(216, 178, 106, 0.32);
-}
-.sta-root .sta-composer .sta-btn.primary:hover { filter: brightness(1.06); }
-
-/* ---------- 抽屉 / 会话 / 批准卡：移动端全屏 ---------- */
-.sta-root .sta-drawer,
-.sta-root .sta-sessions {
-    z-index: 3;
-}
-.sta-root .sta-approval {
-    border-radius: var(--sta-radius-md);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+@keyframes sta-drawer-in {
+    from { opacity: 0; transform: translateX(28px); }
+    to { opacity: 1; transform: translateX(0); }
 }
 
-/* ---------- 焦点可访问性 ---------- */
-.sta-root button:focus-visible,
-.sta-root textarea:focus-visible,
-.sta-root select:focus-visible,
-.sta-root input:focus-visible {
-    outline: 2px solid rgba(216, 178, 106, 0.75);
-    outline-offset: 2px;
+@keyframes sta-empty-in {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
-/* ---------- 移动端：全屏 + 安全区 + visualViewport 键盘避让 ---------- */
+@keyframes sta-dot-breathe {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .55; transform: scale(.86); }
+}
+
+@keyframes sta-caret-blink {
+    0%, 45% { opacity: 1; }
+    46%, 100% { opacity: 0; }
+}
+
+/* ------------------------------ Responsive ------------------------------ */
+
 @media (max-width: 720px), (pointer: coarse) {
-    .sta-root { z-index: 1000000; }
-    .sta-root .sta-fab { display: none; }
-    .sta-root .sta-panel {
+    .sta-panel {
+        top: 0;
+        right: 0;
+        bottom: 0;
         width: 100vw;
-        height: var(--sta-vh, 100dvh);
-        max-height: var(--sta-vh, 100dvh);
-        border-left: none;
+        width: 100dvw;
+        max-width: none;
+        border: none;
         border-radius: 0;
-        box-shadow: none;
-        /* 移动全屏：近不透明底，避免 ST 聊天残影透过毛玻璃干扰阅读 */
-        background: rgba(13, 15, 20, 0.985);
+        transform: translateY(100%);
     }
-    .sta-root .sta-header {
-        padding-top: calc(12px + env(safe-area-inset-top, 0px));
-        padding-left: calc(14px + env(safe-area-inset-left, 0px));
-        padding-right: calc(14px + env(safe-area-inset-right, 0px));
+
+    .sta-panel.sta-open { transform: translateY(0); }
+
+    .sta-header { padding: calc(13px + env(safe-area-inset-top, 0px)) 14px 12px; }
+    .sta-logo-img { width: 39px; height: 39px; flex-basis: 39px; }
+    .sta-title { font-size: 15px; }
+    .sta-icon-btn { width: 38px; height: 38px; border-radius: 12px; }
+
+    .sta-log { padding: 15px 12px 8px; }
+    .sta-log-item.sta-user { margin-left: 18px; }
+    .sta-log-item.sta-final { margin-right: 6px; }
+
+    .sta-composer { padding-left: 10px; padding-right: 10px; }
+    .sta-input { font-size: 16px; /* iOS 聚焦不自动放大 */ }
+
+    .sta-fab {
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     }
-    .sta-root .sta-log { padding: 14px 10px 10px; }
-    .sta-root .sta-log-item { max-width: 92%; }
-    .sta-root .sta-log-item.sta-tool,
-    .sta-root .sta-log-item.sta-plan,
-    .sta-root .sta-log-item.sta-error,
-    .sta-root .sta-log-item.sta-ops-summary { max-width: 98%; }
-    .sta-root .sta-composer {
-        margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
-        padding-left: 13px;
+
+    .sta-empty-chips { grid-template-columns: 1fr; }
+    .sta-empty-title { font-size: 21px; }
+    .sta-empty-hero { width: min(280px, 82%); }
+
+    .sta-approval-row {
+        grid-template-columns: minmax(0, 1fr) auto;
     }
-    .sta-root .sta-drawer,
-    .sta-root .sta-sessions {
-        position: absolute;
-        inset: 0;
-        border-radius: 0;
-        padding-top: env(safe-area-inset-top, 0px);
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+    .sta-approval-target {
+        grid-column: 1 / -1;
+        white-space: normal;
     }
-    .sta-root .sta-approval {
-        left: 10px;
-        right: 10px;
-        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+
+    .sta-plan-row {
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+    }
+    .sta-plan-target {
+        grid-column: 2 / -1;
+        white-space: normal;
     }
 }
 
-/* ---------- 横屏 / 矮高度：压缩纵向占用 ---------- */
-@media (max-height: 520px) and (orientation: landscape) {
-    .sta-root .sta-header { padding-top: 8px; padding-bottom: 8px; }
-    .sta-root .sta-logo { width: 28px; height: 28px; border-radius: 9px; }
-    .sta-root .sta-log { padding: 8px 12px; gap: 8px; }
-    .sta-root .sta-log-item { padding: 7px 11px; }
-    .sta-root .sta-composer { margin-bottom: 8px; padding-top: 5px; padding-bottom: 5px; }
-    .sta-root .sta-input { max-height: 72px; }
-    .sta-root .sta-composer .sta-btn { height: 34px; min-width: 34px; }
+@media (max-height: 560px) and (orientation: landscape) {
+    .sta-empty-hero { width: 150px; }
+    .sta-empty { padding-top: 4px; }
+    .sta-empty-desc { display: none; }
+    .sta-empty-chips { margin-top: 10px; }
+    .sta-header { padding-top: 10px; padding-bottom: 9px; }
+    .sta-logo-img { width: 34px; height: 34px; flex-basis: 34px; }
 }
 
-/* ---------- 减少动效偏好 ---------- */
 @media (prefers-reduced-motion: reduce) {
     .sta-root *,
     .sta-root *::before,
     .sta-root *::after {
-        animation-duration: 0.01ms !important;
+        animation-duration: .001ms !important;
         animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
-}
-
-/* ═══════════ v1.49 设计精修：空态引导 · 面板层级 · 触控与滚动 ═══════════
-   只追加覆盖层，沿用 .sta-root 提升特异性，不改动旧规则。 */
-
-/* PC 抽屉：近不透明渐变 + 毛玻璃，杜绝 ST 背景图透入干扰阅读 */
-.sta-root .sta-panel {
-    background: linear-gradient(180deg, rgba(19, 22, 30, 0.985) 0%, rgba(13, 15, 20, 0.985) 100%);
-    backdrop-filter: blur(18px) saturate(1.15);
-    -webkit-backdrop-filter: blur(18px) saturate(1.15);
-}
-
-/* 窄屏 PC / 平板：抽屉略收窄，避免占满小宽度 */
-@media (max-width: 1100px) and (min-width: 721px) {
-    .sta-root .sta-panel { width: min(400px, 92vw); }
-}
-
-/* 日志区 Firefox 细滚动条（WebKit 已在旧规则） */
-.sta-root .sta-log {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(216, 178, 106, 0.32) transparent;
-}
-
-/* ---------- 空会话引导：首屏不再是死黑一片 ---------- */
-.sta-root .sta-empty {
-    margin: auto 0;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 13px;
-    padding: 28px 20px;
-    text-align: center;
-    animation: sta-bubble-in 0.42s var(--sta-ease) both;
-}
-.sta-root .sta-empty-ico {
-    width: 60px;
-    height: 60px;
-    border-radius: 19px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #241c0c;
-    background: linear-gradient(135deg, var(--sta-gold-2) 0%, var(--sta-gold) 100%);
-    box-shadow: 0 12px 30px rgba(216, 178, 106, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-.sta-root .sta-empty-title {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    color: var(--sta-gold-2);
-}
-.sta-root .sta-empty-desc {
-    max-width: 320px;
-    font-size: 12px;
-    line-height: 1.78;
-    color: var(--sta-muted);
-}
-.sta-root .sta-empty-chips {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-    width: 100%;
-    max-width: 340px;
-    margin-top: 4px;
-}
-.sta-root .sta-empty-chip {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 9px 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(216, 178, 106, 0.28);
-    background: rgba(216, 178, 106, 0.07);
-    color: #e7dcc2;
-    font-family: inherit;
-    font-size: 12.5px;
-    line-height: 1.2;
-    text-align: center;
-    cursor: pointer;
-    transition: transform 0.16s var(--sta-ease), border-color 0.18s var(--sta-ease),
-                background 0.18s var(--sta-ease), color 0.18s var(--sta-ease), box-shadow 0.18s var(--sta-ease);
-}
-.sta-root .sta-empty-chip::before {
-    content: '';
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--sta-gold);
-    opacity: 0.75;
-    flex: 0 0 auto;
-}
-.sta-root .sta-empty-chip:hover {
-    border-color: rgba(216, 178, 106, 0.62);
-    background: rgba(216, 178, 106, 0.15);
-    color: var(--sta-gold-2);
-    transform: translateY(-1px);
-    box-shadow: 0 7px 18px rgba(216, 178, 106, 0.16);
-}
-.sta-root .sta-empty-chip:active { transform: translateY(0) scale(0.97); }
-
-/* 触屏 / 移动端：chips 加大触控热区，说明铺满 */
-@media (max-width: 720px), (pointer: coarse) {
-    .sta-root .sta-empty { padding: 20px 16px; gap: 12px; }
-    .sta-root .sta-empty-ico { width: 56px; height: 56px; border-radius: 17px; }
-    .sta-root .sta-empty-desc { max-width: 100%; font-size: 12.5px; }
-    .sta-root .sta-empty-chip { padding: 11px 10px; font-size: 13px; min-height: 42px; }
-}
-
-/* 横屏矮高度：空态压缩，避免首屏溢出 */
-@media (max-height: 520px) and (orientation: landscape) {
-    .sta-root .sta-empty { gap: 9px; padding: 12px 16px; }
-    .sta-root .sta-empty-ico { width: 44px; height: 44px; border-radius: 14px; font-size: 17px; }
-    .sta-root .sta-empty-desc { display: none; }
-}
-
-/* ═══════════ v1.52 视觉整修：一套设计系统 + 品牌资产 ═══════════
-   目标：不再靠一层层补丁叠颜色，而是先立变量，再让面板、气泡、抽屉、空态
-   都引用同一套半径 / 阴影 / 字阶 / 金色梯度。
-   - 品牌：assets/brand-mark.png（透明金 SA 徽标，CSS 背景引用，随扩展目录走）
-   - 空态主视觉：assets/empty-hero.jpg（暗金星盘），用 mask 渐变融进面板底色
-   - 所有 url() 相对 style.css，扩展被改名/挪目录也不影响 */
-.sta-root {
-    --sta-ink-0: #06080c;
-    --sta-ink-1: #0a0d13;
-    --sta-ink-2: #0e121a;
-    --sta-ink-3: #141926;
-    --sta-gold: #d6b378;
-    --sta-gold-2: #f7e4b9;
-    --sta-gold-3: #b1894c;
-    --sta-line: rgba(214, 179, 120, 0.16);
-    --sta-line-2: rgba(214, 179, 120, 0.34);
-    --sta-text: #ece7dc;
-    --sta-muted: #968f83;
-    --sta-ok: #7ed3a9;
-    --sta-fail: #e49190;
-    --sta-warn: #e7c07c;
-    --sta-r-sm: 10px;
-    --sta-r-md: 14px;
-    --sta-r-lg: 18px;
-    --sta-r-xl: 24px;
-    --sta-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --sta-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.32);
-    --sta-shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
-    --sta-shadow-3: 0 28px 72px -20px rgba(0, 0, 0, 0.72);
-    --sta-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    font-feature-settings: "ss01" 1, "kern" 1;
-    -webkit-font-smoothing: antialiased;
-}
-
-/* ---------- 面板：三层底色 + 顶部暖光，右缘一道金色细线 ---------- */
-.sta-root .sta-panel {
-    width: min(452px, 100vw);
-    color: var(--sta-text);
-    background:
-        radial-gradient(120% 42% at 100% -8%, rgba(214, 179, 120, 0.13), transparent 62%),
-        radial-gradient(80% 30% at 0% 100%, rgba(214, 179, 120, 0.05), transparent 70%),
-        linear-gradient(180deg, #0c1017 0%, #080a0f 100%);
-    border-left: 1px solid rgba(214, 179, 120, 0.14);
-    box-shadow: var(--sta-shadow-3), inset 1px 0 0 rgba(255, 255, 255, 0.03);
-}
-.sta-root .sta-panel::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 1px;
-    background: linear-gradient(180deg, transparent, rgba(247, 228, 185, 0.45) 22%, rgba(214, 179, 120, 0.18) 70%, transparent);
-    pointer-events: none;
-}
-
-/* ---------- 头部：品牌徽标 + 双行标题 + 胶囊版本号 ---------- */
-.sta-root .sta-header {
-    padding: 14px 14px 12px 16px;
-    background: linear-gradient(180deg, rgba(12, 16, 23, 0.94), rgba(12, 16, 23, 0.62));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
-    backdrop-filter: blur(18px) saturate(1.25);
-    -webkit-backdrop-filter: blur(18px) saturate(1.25);
-}
-.sta-root .sta-brand { gap: 11px; }
-.sta-root .sta-logo {
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    font-size: 0;
-    color: transparent;
-    background-color: rgba(20, 25, 38, 0.9);
-    background-image: url("assets/brand-glyph.png");
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: 23px 23px;
-    border: 1px solid rgba(214, 179, 120, 0.28);
-    box-shadow: 0 6px 18px -6px rgba(214, 179, 120, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-}
-.sta-root .sta-title {
-    font-size: 14.5px;
-    font-weight: 650;
-    letter-spacing: 0.07em;
-    color: #f4ecdd;
-}
-.sta-root .sta-sub { gap: 7px; margin-top: 3px; font-size: 10.5px; letter-spacing: 0.03em; }
-.sta-root .sta-dot { width: 5px; height: 5px; box-shadow: 0 0 9px rgba(126, 211, 169, 0.85); }
-.sta-root .sta-ver {
-    padding: 1px 7px;
-    border-radius: 999px;
-    border: 1px solid rgba(214, 179, 120, 0.22);
-    background: rgba(214, 179, 120, 0.08);
-    font-size: 9.5px;
-    letter-spacing: 0.06em;
-    color: rgba(247, 228, 185, 0.85);
-}
-.sta-root .sta-head-actions { gap: 4px; }
-.sta-root .sta-icon-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    display: inline-grid;
-    place-items: center;
-    font-size: 13px;
-    color: rgba(236, 231, 220, 0.55);
-}
-.sta-root .sta-icon-btn:hover {
-    color: var(--sta-gold-2);
-    background: rgba(214, 179, 120, 0.1);
-    border-color: rgba(214, 179, 120, 0.26);
-}
-
-/* ---------- 悬浮球：徽标 + 细金环 ---------- */
-.sta-root .sta-fab {
-    gap: 9px;
-    padding: 11px 18px 11px 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(214, 179, 120, 0.24);
-    background: linear-gradient(140deg, rgba(26, 32, 45, 0.94), rgba(12, 15, 21, 0.94));
-    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.sta-root .sta-fab-dot {
-    width: 20px;
-    height: 20px;
-    border-radius: 6px;
-    background: url("assets/brand-glyph.png") center / 18px 18px no-repeat;
-    box-shadow: none;
-    animation: none;
-}
-.sta-root .sta-fab-text { font-size: 12.5px; font-weight: 600; letter-spacing: 0.1em; color: #f2e7cf; }
-
-/* ---------- 消息流：更大的呼吸感 ---------- */
-.sta-root .sta-log {
-    gap: 13px;
-    padding: 20px 15px 14px;
-    background:
-        radial-gradient(100% 46% at 100% 0%, rgba(214, 179, 120, 0.05), transparent 58%),
-        radial-gradient(70% 30% at 0% 100%, rgba(214, 179, 120, 0.03), transparent 70%);
-    scrollbar-color: rgba(214, 179, 120, 0.28) transparent;
-}
-.sta-root .sta-log::-webkit-scrollbar { width: 6px; }
-.sta-root .sta-log::-webkit-scrollbar-thumb { background: rgba(214, 179, 120, 0.22); border-radius: 999px; }
-.sta-root .sta-log::-webkit-scrollbar-thumb:hover { background: rgba(214, 179, 120, 0.4); }
-
-.sta-root .sta-log-item {
-    padding: 11px 14px;
-    border-radius: 4px var(--sta-r-lg) var(--sta-r-lg) var(--sta-r-lg);
-    border: 1px solid rgba(255, 255, 255, 0.055);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026));
-    box-shadow: var(--sta-shadow-1);
-    font-size: 13px;
-    line-height: 1.7;
-}
-.sta-root .sta-log-head {
-    margin-bottom: 5px;
-    font-size: 9.5px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    color: rgba(236, 231, 220, 0.42);
-}
-.sta-root .sta-log-body { font-size: 13px; line-height: 1.72; }
-
-.sta-root .sta-log-item.sta-user {
-    border-radius: var(--sta-r-lg) var(--sta-r-lg) 4px var(--sta-r-lg);
-    background: linear-gradient(140deg, #f0d9a6 0%, #d9b375 55%, #c49d5c 100%);
-    border-color: rgba(255, 240, 210, 0.5);
-    color: #2a2110;
-    box-shadow: 0 10px 24px -12px rgba(196, 157, 92, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.sta-root .sta-log-item.sta-user .sta-log-head { color: rgba(58, 42, 10, 0.72); }
-.sta-root .sta-log-item.sta-user .sta-log-body { color: #2a2110; }
-
-.sta-root .sta-log-item.sta-final {
-    border-color: rgba(214, 179, 120, 0.34);
-    background: linear-gradient(160deg, rgba(214, 179, 120, 0.14), rgba(255, 255, 255, 0.028));
-    box-shadow: 0 12px 30px -18px rgba(214, 179, 120, 0.6);
-}
-.sta-root .sta-log-item.sta-final .sta-log-head { color: rgba(247, 228, 185, 0.75); }
-
-/* 工具行：等宽名字 + 状态色左轨，读起来像日志而不是聊天 */
-.sta-root .sta-log-item.sta-tool {
-    border-radius: var(--sta-r-md);
-    border-left-width: 2px;
-    border-left-color: rgba(126, 211, 169, 0.55);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.016));
-}
-.sta-root .sta-log-item.sta-tool .sta-log-head { font-family: var(--sta-mono); letter-spacing: 0.04em; text-transform: none; color: rgba(236, 231, 220, 0.55); }
-.sta-root .sta-log-item.sta-tool-fail { border-left-color: rgba(228, 145, 144, 0.8); }
-.sta-root .sta-tool-result summary { font-size: 11px; color: rgba(214, 179, 120, 0.85); }
-.sta-root .sta-tool-result pre {
-    border-radius: var(--sta-r-sm);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    background: rgba(4, 6, 9, 0.72);
-    font-family: var(--sta-mono);
-    font-size: 11px;
-    line-height: 1.6;
-}
-
-.sta-root .sta-log-item.sta-plan,
-.sta-root .sta-log-item.sta-plan-line {
-    border-radius: var(--sta-r-md);
-    border-color: rgba(214, 179, 120, 0.26);
-    border-left: 2px solid rgba(214, 179, 120, 0.55);
-    background: rgba(214, 179, 120, 0.05);
-}
-.sta-root .sta-log-item.sta-error {
-    border-radius: var(--sta-r-md);
-    border-color: rgba(228, 145, 144, 0.35);
-    background: rgba(228, 145, 144, 0.06);
-    color: #f2c3c2;
-}
-
-/* 流式草稿：虚线收边 + 光点 */
-.sta-root .sta-log-item.sta-stream {
-    border-style: dashed;
-    border-color: rgba(214, 179, 120, 0.22);
-    background: rgba(255, 255, 255, 0.024);
-}
-.sta-root .sta-caret { width: 6px; height: 14px; border-radius: 2px; background: var(--sta-gold-2); }
-
-/* ---------- 审批卡 ---------- */
-.sta-root .sta-approval {
-    margin: 0 14px 10px;
-    padding: 12px 14px;
-    border-radius: var(--sta-r-lg);
-    border: 1px solid rgba(214, 179, 120, 0.34);
-    background: linear-gradient(150deg, rgba(214, 179, 120, 0.14), rgba(214, 179, 120, 0.04));
-    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.sta-root .sta-approval-text { font-size: 12px; line-height: 1.65; color: #efe6d5; }
-
-/* ---------- 按钮：主色金渐变 / 次色描边 ---------- */
-.sta-root .sta-btn {
-    height: 34px;
-    padding: 0 14px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    font-size: 12.5px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition: transform 0.12s var(--sta-ease), filter 0.16s var(--sta-ease),
-                background 0.16s var(--sta-ease), border-color 0.16s var(--sta-ease);
-}
-.sta-root .sta-btn.primary {
-    background: linear-gradient(135deg, #f2d9a7, #d2ab6d);
-    color: #241c0c;
-    box-shadow: 0 8px 20px -10px rgba(214, 179, 120, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-.sta-root .sta-btn.primary:hover { filter: brightness(1.05); }
-.sta-root .sta-btn.ghost {
-    border-color: rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
-    color: rgba(236, 231, 220, 0.8);
-}
-.sta-root .sta-btn.ghost:hover { border-color: rgba(214, 179, 120, 0.34); color: var(--sta-gold-2); }
-.sta-root .sta-btn:active { transform: scale(0.97); }
-
-/* ---------- composer：胶囊 + 金色聚焦环 ---------- */
-.sta-root .sta-composer {
-    margin: 0 14px 14px;
-    padding: 7px 8px 7px 16px;
-    border-radius: 22px;
-    border: 1px solid rgba(214, 179, 120, 0.2);
-    background: linear-gradient(180deg, rgba(22, 27, 37, 0.92), rgba(14, 18, 25, 0.94));
-    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.055);
-    backdrop-filter: blur(16px) saturate(1.2);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2);
-}
-.sta-root .sta-composer:focus-within {
-    border-color: rgba(214, 179, 120, 0.5);
-    box-shadow: var(--sta-shadow-2), 0 0 0 3px rgba(214, 179, 120, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-.sta-root .sta-input { font-size: 14px; line-height: 1.6; color: var(--sta-text); }
-.sta-root .sta-input::placeholder { color: rgba(150, 143, 131, 0.85); }
-.sta-root .sta-composer .sta-btn { height: 38px; border-radius: 999px; font-size: 13px; }
-
-/* ---------- 抽屉：分组 + 标签 + 自定义开关 ---------- */
-.sta-root .sta-drawer {
-    padding: 0 0 calc(26px + env(safe-area-inset-bottom, 0px));
-    background:
-        radial-gradient(110% 34% at 100% 0%, rgba(214, 179, 120, 0.1), transparent 60%),
-        linear-gradient(180deg, #0c1017 0%, #080a0f 100%);
-    backdrop-filter: blur(22px) saturate(1.2);
-    -webkit-backdrop-filter: blur(22px) saturate(1.2);
-    scrollbar-width: thin;
-    scrollbar-color: rgba(214, 179, 120, 0.28) transparent;
-}
-.sta-root .sta-drawer-head {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    margin: 0;
-    padding: 16px 18px 13px;
-    background: linear-gradient(180deg, rgba(12, 16, 23, 0.97), rgba(12, 16, 23, 0.82));
-    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-}
-.sta-root .sta-drawer-title { font-size: 14px; font-weight: 650; letter-spacing: 0.08em; color: #f4ecdd; }
-.sta-root .sta-drawer-sub { margin-top: 3px; font-size: 10.5px; letter-spacing: 0.03em; color: rgba(150, 143, 131, 0.9); }
-
-.sta-root .sta-group { padding: 16px 18px 2px; }
-.sta-root .sta-group + .sta-group { margin-top: 2px; border-top: 1px solid rgba(255, 255, 255, 0.045); }
-.sta-root .sta-group-title {
-    margin-bottom: 14px;
-    font-size: 9.5px;
-    font-weight: 650;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(214, 179, 120, 0.78);
-}
-
-.sta-root .sta-field { gap: 7px; margin-bottom: 15px; font-size: 11.5px; color: rgba(236, 231, 220, 0.6); }
-.sta-root .sta-field > span:first-child { letter-spacing: 0.03em; color: rgba(236, 231, 220, 0.72); }
-.sta-root .sta-field select,
-.sta-root .sta-field input[type="number"],
-.sta-root .sta-field textarea {
-    min-height: 38px;
-    padding: 9px 11px;
-    border-radius: var(--sta-r-md);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    background: rgba(255, 255, 255, 0.035);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 -1px 0 rgba(0, 0, 0, 0.24);
-    color: var(--sta-text);
-    font-size: 12.5px;
-    outline: none;
-    transition: border-color 0.16s var(--sta-ease), box-shadow 0.16s var(--sta-ease), background 0.16s;
-}
-.sta-root .sta-field select:focus,
-.sta-root .sta-field input[type="number"]:focus,
-.sta-root .sta-field textarea:focus {
-    border-color: rgba(214, 179, 120, 0.45);
-    background: rgba(214, 179, 120, 0.05);
-    box-shadow: 0 0 0 3px rgba(214, 179, 120, 0.1);
-}
-.sta-root .sta-field-tip { font-size: 10.5px; line-height: 1.62; color: rgba(214, 179, 120, 0.5); }
-
-/* 开关：整颗胶囊当开关，金底 + 深色圆钮（纯 CSS，不依赖 ::after） */
-.sta-root .sta-field.sta-switch { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
-.sta-root .sta-field.sta-switch > span { flex: 1 1 auto; line-height: 1.5; }
-.sta-root .sta-field.sta-switch input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
-    flex: 0 0 auto;
-    width: 42px;
-    height: 24px;
-    margin: 0;
-    padding: 0;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background:
-        radial-gradient(circle at 11px 50%, rgba(255, 255, 255, 0.62) 0 7px, transparent 8px),
-        rgba(255, 255, 255, 0.07);
-    cursor: pointer;
-    transition: background 0.2s var(--sta-ease), border-color 0.2s var(--sta-ease), box-shadow 0.2s var(--sta-ease);
-}
-.sta-root .sta-field.sta-switch input[type="checkbox"]:checked {
-    border-color: rgba(255, 240, 210, 0.6);
-    background:
-        radial-gradient(circle at 31px 50%, #2b2110 0 7px, transparent 8px),
-        linear-gradient(135deg, #f2d9a7, #d2ab6d);
-    box-shadow: 0 6px 16px -8px rgba(214, 179, 120, 0.9);
-}
-.sta-root .sta-field.sta-switch input[type="checkbox"]:focus-visible {
-    box-shadow: 0 0 0 3px rgba(214, 179, 120, 0.24);
-}
-
-.sta-root .sta-chips { gap: 7px; margin-top: 9px; }
-.sta-root .sta-chip {
-    padding: 5px 12px;
-    border-radius: 999px;
-    border: 1px solid rgba(214, 179, 120, 0.2);
-    background: rgba(255, 255, 255, 0.025);
-    color: rgba(236, 231, 220, 0.55);
-    font-size: 11px;
-    letter-spacing: 0.03em;
-    transition: all 0.16s var(--sta-ease);
-}
-.sta-root .sta-chip:hover { color: var(--sta-gold-2); border-color: rgba(214, 179, 120, 0.45); }
-.sta-root .sta-chip.is-on {
-    color: #241c0c;
-    background: linear-gradient(135deg, #f2d9a7, #d2ab6d);
-    border-color: transparent;
-    box-shadow: 0 6px 16px -8px rgba(214, 179, 120, 0.9);
-}
-
-.sta-root .sta-hint {
-    margin: 4px 0 10px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
-    font-size: 10.5px;
-    line-height: 1.7;
-    color: rgba(150, 143, 131, 0.95);
-}
-.sta-root .sta-selfcheck-row { flex-direction: row; align-items: center; justify-content: space-between; }
-.sta-root .sta-selfcheck-out {
-    margin-top: 6px;
-    padding: 9px 11px;
-    border-radius: var(--sta-r-sm);
-    border: 1px dashed rgba(255, 255, 255, 0.08);
-    background: rgba(4, 6, 9, 0.42);
-    font-family: var(--sta-mono);
-    font-size: 10px;
-    line-height: 1.6;
-    color: rgba(236, 231, 220, 0.5);
-    word-break: break-all;
-}
-
-/* ---------- 空态：星盘主视觉 + 眉标 + 任务卡 ---------- */
-.sta-root .sta-empty {
-    margin: auto 0;
-    gap: 0;
-    padding: 8px 18px 26px;
-}
-.sta-root .sta-empty-hero {
-    width: 100%;
-    max-width: 340px;
-    height: 148px;
-    margin: 0 0 6px;
-    border-radius: var(--sta-r-xl);
-    background: url("assets/empty-hero.jpg") center 46% / cover no-repeat;
-    -webkit-mask-image: radial-gradient(120% 108% at 50% 44%, #000 46%, transparent 96%);
-    mask-image: radial-gradient(120% 108% at 50% 44%, #000 46%, transparent 96%);
-    opacity: 0.95;
-    box-shadow: inset 0 0 46px 12px rgba(8, 10, 14, 0.75), 0 18px 40px -28px rgba(214, 179, 120, 0.65);
-    animation: sta-hero-in 0.7s var(--sta-ease) both;
-}
-@keyframes sta-hero-in {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 0.95; transform: scale(1); }
-}
-.sta-root .sta-empty-eyebrow {
-    margin-top: 2px;
-    font-size: 9.5px;
-    font-weight: 600;
-    letter-spacing: 0.28em;
-    text-transform: uppercase;
-    color: rgba(214, 179, 120, 0.7);
-}
-.sta-root .sta-empty-title {
-    margin-top: 8px;
-    font-size: 17px;
-    font-weight: 650;
-    letter-spacing: 0.05em;
-    color: #f5ecdb;
-}
-.sta-root .sta-empty-desc {
-    max-width: 330px;
-    margin-top: 8px;
-    font-size: 12px;
-    line-height: 1.8;
-    color: rgba(150, 143, 131, 0.98);
-}
-.sta-root .sta-empty-chips {
-    gap: 8px;
-    max-width: 344px;
-    margin-top: 16px;
-}
-.sta-root .sta-empty-chip {
-    justify-content: flex-start;
-    gap: 9px;
-    padding: 11px 13px;
-    border-radius: var(--sta-r-md);
-    border: 1px solid rgba(214, 179, 120, 0.18);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
-    color: rgba(236, 231, 220, 0.86);
-    font-size: 12.5px;
-    text-align: left;
-    box-shadow: var(--sta-shadow-1);
-}
-.sta-root .sta-empty-chip::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--sta-gold-2);
-    box-shadow: 0 0 10px rgba(214, 179, 120, 0.8);
-    opacity: 0.85;
-}
-.sta-root .sta-empty-chip:hover {
-    transform: translateY(-1px);
-    border-color: rgba(214, 179, 120, 0.5);
-    background: linear-gradient(180deg, rgba(214, 179, 120, 0.13), rgba(214, 179, 120, 0.05));
-    color: var(--sta-gold-2);
-    box-shadow: 0 12px 26px -16px rgba(214, 179, 120, 0.8);
-}
-.sta-root .sta-empty-foot {
-    margin-top: 16px;
-    font-size: 9.5px;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: rgba(150, 143, 131, 0.55);
-}
-
-/* ---------- 会话面板 ---------- */
-.sta-root .sta-sessions {
-    background:
-        radial-gradient(110% 30% at 100% 0%, rgba(214, 179, 120, 0.09), transparent 60%),
-        linear-gradient(180deg, #0c1017, #080a0f);
-}
-.sta-root .sta-sess-empty-ico {
-    width: 66px;
-    height: 66px;
-    font-size: 0;
-    color: transparent;
-    border-radius: 20px;
-    background: url("assets/brand-mark.png") center / 44px 44px no-repeat, rgba(214, 179, 120, 0.06);
-    border: 1px solid rgba(214, 179, 120, 0.22);
-    box-shadow: 0 12px 30px -18px rgba(214, 179, 120, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
-.sta-root .sta-sess-empty { gap: 10px; font-size: 12.5px; color: rgba(236, 231, 220, 0.75); }
-.sta-root .sta-sess-empty-sub { font-size: 11px; color: rgba(150, 143, 131, 0.9); }
-.sta-root .sta-sessions-head {
-    padding: 15px 16px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
-}
-.sta-root .sta-new-session { width: 100%; height: 38px; border-radius: 12px; }
-
-/* ---------- 触屏 / 窄屏 ---------- */
-@media (max-width: 720px) {
-    .sta-root .sta-panel { width: 100vw; }
-    .sta-root .sta-header { padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 11px 15px; }
-    .sta-root .sta-log { padding: 16px 13px 10px; }
-    .sta-root .sta-composer { margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
-    .sta-root .sta-empty { padding: 4px 16px 22px; }
-    .sta-root .sta-empty-hero { height: 124px; }
-    .sta-root .sta-group { padding: 14px 16px 2px; }
-    .sta-root .sta-drawer-head { padding: 14px 16px 12px; }
-    .sta-root .sta-field.sta-switch { min-height: 44px; }
-}
-
-/* 横屏矮屏：主视觉让位给任务卡 */
-@media (max-height: 520px) and (orientation: landscape) {
-    .sta-root .sta-empty { padding: 2px 16px 10px; }
-    .sta-root .sta-empty-hero { height: 62px; margin-bottom: 0; border-radius: 16px; }
-    .sta-root .sta-empty-eyebrow { font-size: 8.5px; letter-spacing: 0.22em; }
-    .sta-root .sta-empty-title { margin-top: 4px; font-size: 15px; }
-    .sta-root .sta-empty-desc,
-    .sta-root .sta-empty-foot { display: none; }
-    .sta-root .sta-empty-chips { margin-top: 8px; gap: 6px; }
-    .sta-root .sta-empty-chip { padding: 8px 10px; font-size: 12px; }
-    .sta-root .sta-log { padding-top: 10px; }
-}
-
-/* 动效降级 */
-@media (prefers-reduced-motion: reduce) {
-    .sta-root *,
-    .sta-root *::before,
-    .sta-root *::after {
-        animation-duration: 0.001ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.001ms !important;
+        transition-duration: .001ms !important;
         scroll-behavior: auto !important;
     }
 }
