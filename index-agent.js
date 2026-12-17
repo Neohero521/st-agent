@@ -14,6 +14,7 @@ import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
+import { isTransientGenerateError, backoffMs, emptyTurnAction, EMPTY_RETRY_HINT, lastStepHint } from './index-agent-policy.js';
 
 /**
  * 工具条目的落盘负载。
@@ -144,6 +145,15 @@ export async function runAgent(task) {
     let finalText = '';
     let savedMaxTokens = null;   // 服务端嫌上限太大时只在本次任务里降档，收尾时交还原值
     let overflowRetried = false; // 上下文超限只压一次、只重试一次（deepseek-harness 的 overflow 恢复口径）
+    let transientRetries = 0;    // 429/5xx/网络抖动：退避重试，最多 2 次
+    let emptyRetries = 0;        // 空回复/只有思考：纠正后重试，最多 2 次
+    let lastStepHinted = false;  // 末步收尾指令只注入一次
+    const MAX_TRANSIENT_RETRIES = 2;
+    const MAX_EMPTY_RETRIES = 2;
+    const abortableWait = ms => new Promise(resolve => {
+        const timer = setTimeout(resolve, ms);
+        abortController?.signal?.addEventListener?.('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
     try {
         while (steps < settings.maxSteps) {
             if (abortController?.signal?.aborted) { addLog('error', '已停止'); break; }
@@ -163,6 +173,13 @@ export async function runAgent(task) {
                 }
             } catch (error) {
                 console.warn('[st-agent] 预压缩失败：', error && error.message);
+            }
+
+            // 步数将尽：提前要求模型收尾，避免断在工具执行中途、用户拿不到结论
+            const finalHint = lastStepHint(steps, settings.maxSteps);
+            if (finalHint && !lastStepHinted) {
+                lastStepHinted = true;
+                messages.push({ role: 'user', content: finalHint });
             }
 
             const draft = addStreamingDraft();
@@ -215,6 +232,17 @@ export async function runAgent(task) {
                     appendTurn('assistant', `输出上限临时降档：${before} → ${settings.maxTokens}`, 'error', '', { sessionId: session.id, flush: false, render: false });
                     continue;
                 }
+                // ③ 限流 / 5xx / 网络抖动：退避后重试同一轮，不直接把任务判死
+                if (isTransientGenerateError(error) && transientRetries < MAX_TRANSIENT_RETRIES && !abortController?.signal?.aborted) {
+                    transientRetries++;
+                    const waitMs = backoffMs(transientRetries - 1);
+                    const reason = String(error?.message || error).slice(0, 120);
+                    addLog('error', `生成请求临时失败（${reason}），${Math.round(waitMs / 1000)}s 后第 ${transientRetries}/${MAX_TRANSIENT_RETRIES} 次重试`);
+                    appendTurn('assistant', `临时错误，${Math.round(waitMs / 1000)}s 后重试：${reason}`, 'error', '', { sessionId: session.id, flush: false, render: false });
+                    await abortableWait(waitMs);
+                    if (abortController?.signal?.aborted) break;
+                    continue;
+                }
                 throw error;
             }
             if (continueRounds) {
@@ -230,9 +258,24 @@ export async function runAgent(task) {
             if (calls.length === 0) {
                 const cleanReply = stripToolMarkup(reply);
                 const shown = stripToolMarkup(final) || cleanReply;
-                // 空正文：分清「只有思考」和「什么都没收到」，别只丢一句「模型没有输出内容」让用户猜
+                const thought = String(generated.reasoning || '').trim().length;
+
+                // 空轮先自动纠正重试有限次数：很多「思考完就没了」是模型没遵守输出协议，
+                // 直接结束会把任务断在第一步；重试仍为空再落诊断、把控制权交还用户。
+                if (!shown.trim()
+                    && emptyTurnAction({ shown, reasoningChars: thought, emptyRetries, maxEmptyRetries: MAX_EMPTY_RETRIES }) === 'retry'
+                    && !abortController?.signal?.aborted) {
+                    emptyRetries++;
+                    draft.cleanup();
+                    messages.push({ role: 'assistant', content: cleanReply || '（模型没有输出有效内容）' });
+                    messages.push({ role: 'user', content: EMPTY_RETRY_HINT });
+                    addLog('error', `第 ${steps} 步无有效输出，已自动纠正重试（${emptyRetries}/${MAX_EMPTY_RETRIES}）`);
+                    appendTurn('assistant', `无有效输出，自动重试 ${emptyRetries}/${MAX_EMPTY_RETRIES}`, 'error', '', { flush: false, render: false });
+                    continue;
+                }
+
+                // 重试耗尽或本来就有正文：分清「只有思考」和「什么都没收到」
                 if (!shown.trim()) {
-                    const thought = String(generated.reasoning || '').trim().length;
                     addLog('error', thought
                         ? `第 ${steps} 步正文为空：已收到约 ${thought} 字思考，但正文 0 字。多半是「单次输出上限」被思考吃光（去设置里调到 16384），或接口安全软截断。本轮提问还在，可直接重发。`
                         : `第 ${steps} 步什么都没收到（连思考也没有）：检查 API 连接 / 反代是否返回空包，或把「单次输出上限」调大后重试。`);
@@ -251,6 +294,7 @@ export async function runAgent(task) {
                 break;
             }
 
+            emptyRetries = 0;
             draft.finalize({ keep: false, reasoning: generated.reasoning });
             messages.push({ role: 'assistant', content: reply });
 

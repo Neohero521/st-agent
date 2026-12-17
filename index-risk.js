@@ -12,6 +12,7 @@ import { toolByName, toolsPrompt, activeTools } from './tools.js';
 import { refreshAfterWrite } from './index-sync.js';
 import { planGate } from './index-plan.js';
 import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
+import { unknownToolHint } from './index-agent-policy.js';
 
 /* ------------------------------ 写后刷新回执 ------------------------------ */
 // 界面上"这步到底同步了没有"要能给用户看到：手机端最常问的就是"为什么我还要刷新一遍"。
@@ -101,7 +102,11 @@ function circuitBreaker(name, args) {
 
 export async function executeTool(call) {
     const tool = toolByName(call.name) || advToolByName(call.name);
-    if (!tool) throw new Error(`未知工具：${call.name}`);
+    if (!tool) {
+        const allNames = [...activeTools(), ...(Array.isArray(ADV_TOOLS) ? ADV_TOOLS : [])]
+            .map(t => t && t.name).filter(Boolean);
+        throw new Error(unknownToolHint(call.name, allNames));
+    }
     if (call.parseError) throw new Error(`参数不是合法 JSON：${call.parseError}`);
 
     const tripped = circuitBreaker(call.name, call.args);
