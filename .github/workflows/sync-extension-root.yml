@@ -1,6 +1,6 @@
 name: Sync extension root from release package
 
-# v1.48.0 健壮版：runner 访问 CDN 偶发失败时多重试 + 双短链备用 + 解压完整性校验
+# v1.49.0 健壮版：runner 访问 CDN 偶发失败时多重试 + 双短链备用 + 解压完整性校验
 on:
   workflow_dispatch:
   push:
@@ -15,11 +15,11 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[sync]') }}
     steps:
       - uses: actions/checkout@v4
-      - name: Download and apply v1.48.0 package
+      - name: Download and apply v1.49.0 package
         run: |
           set -euo pipefail
-          URL1='https://aka.doubaocdn.com/s/n5wpyHPJ4U'
-          URL2='https://aka.doubaocdn.com/s/OEYkj5N4LR'
+          URL1='https://aka.doubaocdn.com/s/2lVRFVPfx2'
+          URL2='https://aka.doubaocdn.com/s/JRs7DxJI7N'
           download() { curl -fL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 180 -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36' -o /tmp/pkg.zip "$1"; }
           echo "== try primary CDN =="
           if ! download "$URL1"; then
@@ -44,5 +44,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           if git diff --cached --quiet; then echo 'no change'; exit 0; fi
-          git commit -m 'chore: apply v1.48.0 package to extension root [sync]'
+          git commit -m 'chore: apply v1.49.0 package to extension root [sync]'
           git push
