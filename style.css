@@ -1350,3 +1350,558 @@ body.sta-lock { overflow: hidden; }
     .sta-root .sta-empty-ico { width: 44px; height: 44px; border-radius: 14px; font-size: 17px; }
     .sta-root .sta-empty-desc { display: none; }
 }
+
+/* ═══════════ v1.52 视觉整修：一套设计系统 + 品牌资产 ═══════════
+   目标：不再靠一层层补丁叠颜色，而是先立变量，再让面板、气泡、抽屉、空态
+   都引用同一套半径 / 阴影 / 字阶 / 金色梯度。
+   - 品牌：assets/brand-mark.png（透明金 SA 徽标，CSS 背景引用，随扩展目录走）
+   - 空态主视觉：assets/empty-hero.jpg（暗金星盘），用 mask 渐变融进面板底色
+   - 所有 url() 相对 style.css，扩展被改名/挪目录也不影响 */
+.sta-root {
+    --sta-ink-0: #06080c;
+    --sta-ink-1: #0a0d13;
+    --sta-ink-2: #0e121a;
+    --sta-ink-3: #141926;
+    --sta-gold: #d6b378;
+    --sta-gold-2: #f7e4b9;
+    --sta-gold-3: #b1894c;
+    --sta-line: rgba(214, 179, 120, 0.16);
+    --sta-line-2: rgba(214, 179, 120, 0.34);
+    --sta-text: #ece7dc;
+    --sta-muted: #968f83;
+    --sta-ok: #7ed3a9;
+    --sta-fail: #e49190;
+    --sta-warn: #e7c07c;
+    --sta-r-sm: 10px;
+    --sta-r-md: 14px;
+    --sta-r-lg: 18px;
+    --sta-r-xl: 24px;
+    --sta-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sta-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.32);
+    --sta-shadow-2: 0 10px 28px -8px rgba(0, 0, 0, 0.6);
+    --sta-shadow-3: 0 28px 72px -20px rgba(0, 0, 0, 0.72);
+    --sta-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-feature-settings: "ss01" 1, "kern" 1;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 面板：三层底色 + 顶部暖光，右缘一道金色细线 ---------- */
+.sta-root .sta-panel {
+    width: min(452px, 100vw);
+    color: var(--sta-text);
+    background:
+        radial-gradient(120% 42% at 100% -8%, rgba(214, 179, 120, 0.13), transparent 62%),
+        radial-gradient(80% 30% at 0% 100%, rgba(214, 179, 120, 0.05), transparent 70%),
+        linear-gradient(180deg, #0c1017 0%, #080a0f 100%);
+    border-left: 1px solid rgba(214, 179, 120, 0.14);
+    box-shadow: var(--sta-shadow-3), inset 1px 0 0 rgba(255, 255, 255, 0.03);
+}
+.sta-root .sta-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(247, 228, 185, 0.45) 22%, rgba(214, 179, 120, 0.18) 70%, transparent);
+    pointer-events: none;
+}
+
+/* ---------- 头部：品牌徽标 + 双行标题 + 胶囊版本号 ---------- */
+.sta-root .sta-header {
+    padding: 14px 14px 12px 16px;
+    background: linear-gradient(180deg, rgba(12, 16, 23, 0.94), rgba(12, 16, 23, 0.62));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    backdrop-filter: blur(18px) saturate(1.25);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+.sta-root .sta-brand { gap: 11px; }
+.sta-root .sta-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    font-size: 0;
+    color: transparent;
+    background-color: rgba(20, 25, 38, 0.9);
+    background-image: url("assets/brand-glyph.png");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 23px 23px;
+    border: 1px solid rgba(214, 179, 120, 0.28);
+    box-shadow: 0 6px 18px -6px rgba(214, 179, 120, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.sta-root .sta-title {
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: 0.07em;
+    color: #f4ecdd;
+}
+.sta-root .sta-sub { gap: 7px; margin-top: 3px; font-size: 10.5px; letter-spacing: 0.03em; }
+.sta-root .sta-dot { width: 5px; height: 5px; box-shadow: 0 0 9px rgba(126, 211, 169, 0.85); }
+.sta-root .sta-ver {
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(214, 179, 120, 0.22);
+    background: rgba(214, 179, 120, 0.08);
+    font-size: 9.5px;
+    letter-spacing: 0.06em;
+    color: rgba(247, 228, 185, 0.85);
+}
+.sta-root .sta-head-actions { gap: 4px; }
+.sta-root .sta-icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    display: inline-grid;
+    place-items: center;
+    font-size: 13px;
+    color: rgba(236, 231, 220, 0.55);
+}
+.sta-root .sta-icon-btn:hover {
+    color: var(--sta-gold-2);
+    background: rgba(214, 179, 120, 0.1);
+    border-color: rgba(214, 179, 120, 0.26);
+}
+
+/* ---------- 悬浮球：徽标 + 细金环 ---------- */
+.sta-root .sta-fab {
+    gap: 9px;
+    padding: 11px 18px 11px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(214, 179, 120, 0.24);
+    background: linear-gradient(140deg, rgba(26, 32, 45, 0.94), rgba(12, 15, 21, 0.94));
+    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.sta-root .sta-fab-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: url("assets/brand-glyph.png") center / 18px 18px no-repeat;
+    box-shadow: none;
+    animation: none;
+}
+.sta-root .sta-fab-text { font-size: 12.5px; font-weight: 600; letter-spacing: 0.1em; color: #f2e7cf; }
+
+/* ---------- 消息流：更大的呼吸感 ---------- */
+.sta-root .sta-log {
+    gap: 13px;
+    padding: 20px 15px 14px;
+    background:
+        radial-gradient(100% 46% at 100% 0%, rgba(214, 179, 120, 0.05), transparent 58%),
+        radial-gradient(70% 30% at 0% 100%, rgba(214, 179, 120, 0.03), transparent 70%);
+    scrollbar-color: rgba(214, 179, 120, 0.28) transparent;
+}
+.sta-root .sta-log::-webkit-scrollbar { width: 6px; }
+.sta-root .sta-log::-webkit-scrollbar-thumb { background: rgba(214, 179, 120, 0.22); border-radius: 999px; }
+.sta-root .sta-log::-webkit-scrollbar-thumb:hover { background: rgba(214, 179, 120, 0.4); }
+
+.sta-root .sta-log-item {
+    padding: 11px 14px;
+    border-radius: 4px var(--sta-r-lg) var(--sta-r-lg) var(--sta-r-lg);
+    border: 1px solid rgba(255, 255, 255, 0.055);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.052), rgba(255, 255, 255, 0.026));
+    box-shadow: var(--sta-shadow-1);
+    font-size: 13px;
+    line-height: 1.7;
+}
+.sta-root .sta-log-head {
+    margin-bottom: 5px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    color: rgba(236, 231, 220, 0.42);
+}
+.sta-root .sta-log-body { font-size: 13px; line-height: 1.72; }
+
+.sta-root .sta-log-item.sta-user {
+    border-radius: var(--sta-r-lg) var(--sta-r-lg) 4px var(--sta-r-lg);
+    background: linear-gradient(140deg, #f0d9a6 0%, #d9b375 55%, #c49d5c 100%);
+    border-color: rgba(255, 240, 210, 0.5);
+    color: #2a2110;
+    box-shadow: 0 10px 24px -12px rgba(196, 157, 92, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.sta-root .sta-log-item.sta-user .sta-log-head { color: rgba(58, 42, 10, 0.72); }
+.sta-root .sta-log-item.sta-user .sta-log-body { color: #2a2110; }
+
+.sta-root .sta-log-item.sta-final {
+    border-color: rgba(214, 179, 120, 0.34);
+    background: linear-gradient(160deg, rgba(214, 179, 120, 0.14), rgba(255, 255, 255, 0.028));
+    box-shadow: 0 12px 30px -18px rgba(214, 179, 120, 0.6);
+}
+.sta-root .sta-log-item.sta-final .sta-log-head { color: rgba(247, 228, 185, 0.75); }
+
+/* 工具行：等宽名字 + 状态色左轨，读起来像日志而不是聊天 */
+.sta-root .sta-log-item.sta-tool {
+    border-radius: var(--sta-r-md);
+    border-left-width: 2px;
+    border-left-color: rgba(126, 211, 169, 0.55);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.016));
+}
+.sta-root .sta-log-item.sta-tool .sta-log-head { font-family: var(--sta-mono); letter-spacing: 0.04em; text-transform: none; color: rgba(236, 231, 220, 0.55); }
+.sta-root .sta-log-item.sta-tool-fail { border-left-color: rgba(228, 145, 144, 0.8); }
+.sta-root .sta-tool-result summary { font-size: 11px; color: rgba(214, 179, 120, 0.85); }
+.sta-root .sta-tool-result pre {
+    border-radius: var(--sta-r-sm);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(4, 6, 9, 0.72);
+    font-family: var(--sta-mono);
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.sta-root .sta-log-item.sta-plan,
+.sta-root .sta-log-item.sta-plan-line {
+    border-radius: var(--sta-r-md);
+    border-color: rgba(214, 179, 120, 0.26);
+    border-left: 2px solid rgba(214, 179, 120, 0.55);
+    background: rgba(214, 179, 120, 0.05);
+}
+.sta-root .sta-log-item.sta-error {
+    border-radius: var(--sta-r-md);
+    border-color: rgba(228, 145, 144, 0.35);
+    background: rgba(228, 145, 144, 0.06);
+    color: #f2c3c2;
+}
+
+/* 流式草稿：虚线收边 + 光点 */
+.sta-root .sta-log-item.sta-stream {
+    border-style: dashed;
+    border-color: rgba(214, 179, 120, 0.22);
+    background: rgba(255, 255, 255, 0.024);
+}
+.sta-root .sta-caret { width: 6px; height: 14px; border-radius: 2px; background: var(--sta-gold-2); }
+
+/* ---------- 审批卡 ---------- */
+.sta-root .sta-approval {
+    margin: 0 14px 10px;
+    padding: 12px 14px;
+    border-radius: var(--sta-r-lg);
+    border: 1px solid rgba(214, 179, 120, 0.34);
+    background: linear-gradient(150deg, rgba(214, 179, 120, 0.14), rgba(214, 179, 120, 0.04));
+    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.sta-root .sta-approval-text { font-size: 12px; line-height: 1.65; color: #efe6d5; }
+
+/* ---------- 按钮：主色金渐变 / 次色描边 ---------- */
+.sta-root .sta-btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: transform 0.12s var(--sta-ease), filter 0.16s var(--sta-ease),
+                background 0.16s var(--sta-ease), border-color 0.16s var(--sta-ease);
+}
+.sta-root .sta-btn.primary {
+    background: linear-gradient(135deg, #f2d9a7, #d2ab6d);
+    color: #241c0c;
+    box-shadow: 0 8px 20px -10px rgba(214, 179, 120, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.sta-root .sta-btn.primary:hover { filter: brightness(1.05); }
+.sta-root .sta-btn.ghost {
+    border-color: rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(236, 231, 220, 0.8);
+}
+.sta-root .sta-btn.ghost:hover { border-color: rgba(214, 179, 120, 0.34); color: var(--sta-gold-2); }
+.sta-root .sta-btn:active { transform: scale(0.97); }
+
+/* ---------- composer：胶囊 + 金色聚焦环 ---------- */
+.sta-root .sta-composer {
+    margin: 0 14px 14px;
+    padding: 7px 8px 7px 16px;
+    border-radius: 22px;
+    border: 1px solid rgba(214, 179, 120, 0.2);
+    background: linear-gradient(180deg, rgba(22, 27, 37, 0.92), rgba(14, 18, 25, 0.94));
+    box-shadow: var(--sta-shadow-2), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+.sta-root .sta-composer:focus-within {
+    border-color: rgba(214, 179, 120, 0.5);
+    box-shadow: var(--sta-shadow-2), 0 0 0 3px rgba(214, 179, 120, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.sta-root .sta-input { font-size: 14px; line-height: 1.6; color: var(--sta-text); }
+.sta-root .sta-input::placeholder { color: rgba(150, 143, 131, 0.85); }
+.sta-root .sta-composer .sta-btn { height: 38px; border-radius: 999px; font-size: 13px; }
+
+/* ---------- 抽屉：分组 + 标签 + 自定义开关 ---------- */
+.sta-root .sta-drawer {
+    padding: 0 0 calc(26px + env(safe-area-inset-bottom, 0px));
+    background:
+        radial-gradient(110% 34% at 100% 0%, rgba(214, 179, 120, 0.1), transparent 60%),
+        linear-gradient(180deg, #0c1017 0%, #080a0f 100%);
+    backdrop-filter: blur(22px) saturate(1.2);
+    -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(214, 179, 120, 0.28) transparent;
+}
+.sta-root .sta-drawer-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 16px 18px 13px;
+    background: linear-gradient(180deg, rgba(12, 16, 23, 0.97), rgba(12, 16, 23, 0.82));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+.sta-root .sta-drawer-title { font-size: 14px; font-weight: 650; letter-spacing: 0.08em; color: #f4ecdd; }
+.sta-root .sta-drawer-sub { margin-top: 3px; font-size: 10.5px; letter-spacing: 0.03em; color: rgba(150, 143, 131, 0.9); }
+
+.sta-root .sta-group { padding: 16px 18px 2px; }
+.sta-root .sta-group + .sta-group { margin-top: 2px; border-top: 1px solid rgba(255, 255, 255, 0.045); }
+.sta-root .sta-group-title {
+    margin-bottom: 14px;
+    font-size: 9.5px;
+    font-weight: 650;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(214, 179, 120, 0.78);
+}
+
+.sta-root .sta-field { gap: 7px; margin-bottom: 15px; font-size: 11.5px; color: rgba(236, 231, 220, 0.6); }
+.sta-root .sta-field > span:first-child { letter-spacing: 0.03em; color: rgba(236, 231, 220, 0.72); }
+.sta-root .sta-field select,
+.sta-root .sta-field input[type="number"],
+.sta-root .sta-field textarea {
+    min-height: 38px;
+    padding: 9px 11px;
+    border-radius: var(--sta-r-md);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.035);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 -1px 0 rgba(0, 0, 0, 0.24);
+    color: var(--sta-text);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.16s var(--sta-ease), box-shadow 0.16s var(--sta-ease), background 0.16s;
+}
+.sta-root .sta-field select:focus,
+.sta-root .sta-field input[type="number"]:focus,
+.sta-root .sta-field textarea:focus {
+    border-color: rgba(214, 179, 120, 0.45);
+    background: rgba(214, 179, 120, 0.05);
+    box-shadow: 0 0 0 3px rgba(214, 179, 120, 0.1);
+}
+.sta-root .sta-field-tip { font-size: 10.5px; line-height: 1.62; color: rgba(214, 179, 120, 0.5); }
+
+/* 开关：整颗胶囊当开关，金底 + 深色圆钮（纯 CSS，不依赖 ::after） */
+.sta-root .sta-field.sta-switch { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
+.sta-root .sta-field.sta-switch > span { flex: 1 1 auto; line-height: 1.5; }
+.sta-root .sta-field.sta-switch input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 24px;
+    margin: 0;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background:
+        radial-gradient(circle at 11px 50%, rgba(255, 255, 255, 0.62) 0 7px, transparent 8px),
+        rgba(255, 255, 255, 0.07);
+    cursor: pointer;
+    transition: background 0.2s var(--sta-ease), border-color 0.2s var(--sta-ease), box-shadow 0.2s var(--sta-ease);
+}
+.sta-root .sta-field.sta-switch input[type="checkbox"]:checked {
+    border-color: rgba(255, 240, 210, 0.6);
+    background:
+        radial-gradient(circle at 31px 50%, #2b2110 0 7px, transparent 8px),
+        linear-gradient(135deg, #f2d9a7, #d2ab6d);
+    box-shadow: 0 6px 16px -8px rgba(214, 179, 120, 0.9);
+}
+.sta-root .sta-field.sta-switch input[type="checkbox"]:focus-visible {
+    box-shadow: 0 0 0 3px rgba(214, 179, 120, 0.24);
+}
+
+.sta-root .sta-chips { gap: 7px; margin-top: 9px; }
+.sta-root .sta-chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(214, 179, 120, 0.2);
+    background: rgba(255, 255, 255, 0.025);
+    color: rgba(236, 231, 220, 0.55);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    transition: all 0.16s var(--sta-ease);
+}
+.sta-root .sta-chip:hover { color: var(--sta-gold-2); border-color: rgba(214, 179, 120, 0.45); }
+.sta-root .sta-chip.is-on {
+    color: #241c0c;
+    background: linear-gradient(135deg, #f2d9a7, #d2ab6d);
+    border-color: transparent;
+    box-shadow: 0 6px 16px -8px rgba(214, 179, 120, 0.9);
+}
+
+.sta-root .sta-hint {
+    margin: 4px 0 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 10.5px;
+    line-height: 1.7;
+    color: rgba(150, 143, 131, 0.95);
+}
+.sta-root .sta-selfcheck-row { flex-direction: row; align-items: center; justify-content: space-between; }
+.sta-root .sta-selfcheck-out {
+    margin-top: 6px;
+    padding: 9px 11px;
+    border-radius: var(--sta-r-sm);
+    border: 1px dashed rgba(255, 255, 255, 0.08);
+    background: rgba(4, 6, 9, 0.42);
+    font-family: var(--sta-mono);
+    font-size: 10px;
+    line-height: 1.6;
+    color: rgba(236, 231, 220, 0.5);
+    word-break: break-all;
+}
+
+/* ---------- 空态：星盘主视觉 + 眉标 + 任务卡 ---------- */
+.sta-root .sta-empty {
+    margin: auto 0;
+    gap: 0;
+    padding: 8px 18px 26px;
+}
+.sta-root .sta-empty-hero {
+    width: 100%;
+    max-width: 340px;
+    height: 148px;
+    margin: 0 0 6px;
+    border-radius: var(--sta-r-xl);
+    background: url("assets/empty-hero.jpg") center 46% / cover no-repeat;
+    -webkit-mask-image: radial-gradient(120% 108% at 50% 44%, #000 46%, transparent 96%);
+    mask-image: radial-gradient(120% 108% at 50% 44%, #000 46%, transparent 96%);
+    opacity: 0.95;
+    box-shadow: inset 0 0 46px 12px rgba(8, 10, 14, 0.75), 0 18px 40px -28px rgba(214, 179, 120, 0.65);
+    animation: sta-hero-in 0.7s var(--sta-ease) both;
+}
+@keyframes sta-hero-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 0.95; transform: scale(1); }
+}
+.sta-root .sta-empty-eyebrow {
+    margin-top: 2px;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(214, 179, 120, 0.7);
+}
+.sta-root .sta-empty-title {
+    margin-top: 8px;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
+    color: #f5ecdb;
+}
+.sta-root .sta-empty-desc {
+    max-width: 330px;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.8;
+    color: rgba(150, 143, 131, 0.98);
+}
+.sta-root .sta-empty-chips {
+    gap: 8px;
+    max-width: 344px;
+    margin-top: 16px;
+}
+.sta-root .sta-empty-chip {
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    border-radius: var(--sta-r-md);
+    border: 1px solid rgba(214, 179, 120, 0.18);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
+    color: rgba(236, 231, 220, 0.86);
+    font-size: 12.5px;
+    text-align: left;
+    box-shadow: var(--sta-shadow-1);
+}
+.sta-root .sta-empty-chip::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sta-gold-2);
+    box-shadow: 0 0 10px rgba(214, 179, 120, 0.8);
+    opacity: 0.85;
+}
+.sta-root .sta-empty-chip:hover {
+    transform: translateY(-1px);
+    border-color: rgba(214, 179, 120, 0.5);
+    background: linear-gradient(180deg, rgba(214, 179, 120, 0.13), rgba(214, 179, 120, 0.05));
+    color: var(--sta-gold-2);
+    box-shadow: 0 12px 26px -16px rgba(214, 179, 120, 0.8);
+}
+.sta-root .sta-empty-foot {
+    margin-top: 16px;
+    font-size: 9.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(150, 143, 131, 0.55);
+}
+
+/* ---------- 会话面板 ---------- */
+.sta-root .sta-sessions {
+    background:
+        radial-gradient(110% 30% at 100% 0%, rgba(214, 179, 120, 0.09), transparent 60%),
+        linear-gradient(180deg, #0c1017, #080a0f);
+}
+.sta-root .sta-sess-empty-ico {
+    width: 66px;
+    height: 66px;
+    font-size: 0;
+    color: transparent;
+    border-radius: 20px;
+    background: url("assets/brand-mark.png") center / 44px 44px no-repeat, rgba(214, 179, 120, 0.06);
+    border: 1px solid rgba(214, 179, 120, 0.22);
+    box-shadow: 0 12px 30px -18px rgba(214, 179, 120, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.sta-root .sta-sess-empty { gap: 10px; font-size: 12.5px; color: rgba(236, 231, 220, 0.75); }
+.sta-root .sta-sess-empty-sub { font-size: 11px; color: rgba(150, 143, 131, 0.9); }
+.sta-root .sta-sessions-head {
+    padding: 15px 16px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.sta-root .sta-new-session { width: 100%; height: 38px; border-radius: 12px; }
+
+/* ---------- 触屏 / 窄屏 ---------- */
+@media (max-width: 720px) {
+    .sta-root .sta-panel { width: 100vw; }
+    .sta-root .sta-header { padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 11px 15px; }
+    .sta-root .sta-log { padding: 16px 13px 10px; }
+    .sta-root .sta-composer { margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+    .sta-root .sta-empty { padding: 4px 16px 22px; }
+    .sta-root .sta-empty-hero { height: 124px; }
+    .sta-root .sta-group { padding: 14px 16px 2px; }
+    .sta-root .sta-drawer-head { padding: 14px 16px 12px; }
+    .sta-root .sta-field.sta-switch { min-height: 44px; }
+}
+
+/* 横屏矮屏：主视觉让位给任务卡 */
+@media (max-height: 520px) and (orientation: landscape) {
+    .sta-root .sta-empty { padding: 2px 16px 10px; }
+    .sta-root .sta-empty-hero { height: 62px; margin-bottom: 0; border-radius: 16px; }
+    .sta-root .sta-empty-eyebrow { font-size: 8.5px; letter-spacing: 0.22em; }
+    .sta-root .sta-empty-title { margin-top: 4px; font-size: 15px; }
+    .sta-root .sta-empty-desc,
+    .sta-root .sta-empty-foot { display: none; }
+    .sta-root .sta-empty-chips { margin-top: 8px; gap: 6px; }
+    .sta-root .sta-empty-chip { padding: 8px 10px; font-size: 12px; }
+    .sta-root .sta-log { padding-top: 10px; }
+}
+
+/* 动效降级 */
+@media (prefers-reduced-motion: reduce) {
+    .sta-root *,
+    .sta-root *::before,
+    .sta-root *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+    }
+}

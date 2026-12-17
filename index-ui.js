@@ -59,83 +59,106 @@ export function buildPanel() {
             </div>
             <div class="sta-drawer" hidden>
                 <div class="sta-drawer-head">
-                    <span>设置</span>
-                    <button class="sta-icon-btn sta-drawer-close">✕</button>
+                    <div>
+                        <div class="sta-drawer-title">设置</div>
+                        <div class="sta-drawer-sub">改动即时生效并保存</div>
+                    </div>
+                    <button class="sta-icon-btn sta-drawer-close" title="收起">✕</button>
                 </div>
-                <label class="sta-field">
-                    <span>模型来源</span>
-                    <select class="sta-profile"></select>
-                </label>
-                <label class="sta-field">
-                    <span>最大步数</span>
-                    <input class="sta-maxsteps" type="number" min="1" max="100" />
-                </label>
-                <label class="sta-field">
-                    <span>常驻指令（每轮都在，始终生效）</span>
-                    <textarea class="sta-instr" rows="3" placeholder="例如：写卡一律中文、变量写中文键名、不要用 XML 包裹 MVU 变量、UI 走 Galgame 暗金风"></textarea>
-                    <span class="sta-field-tip">放进 system 最前面，比本插件其余风格建议优先。适合放长期习惯，不适合放一次性的任务要求。</span>
-                </label>
-                <label class="sta-field">
-                    <span>单次输出上限（token）</span>
-                    <input class="sta-maxtokens" type="number" min="512" max="65536" step="512" />
-                    <span class="sta-field-tip">这条上限来自本插件，不是 API 页的 Max Response Length。太小则长回复会被切在半句，被切会自动续写，但一次写完更顺。</span>
-                    <span class="sta-chips">
-                        <button type="button" class="sta-chip" data-tokens="4096">4k</button>
-                        <button type="button" class="sta-chip" data-tokens="8192">8k</button>
-                        <button type="button" class="sta-chip" data-tokens="16384">16k</button>
-                        <button type="button" class="sta-chip" data-tokens="32768">32k</button>
-                    </span>
-                </label>
-                <label class="sta-field">
-                    <span>审批策略</span>
-                    <select class="sta-approval-policy">
-                        <option value="auto">仅高危操作确认</option>
-                        <option value="write">写操作都确认</option>
-                        <option value="all">每步都确认</option>
-                    </select>
-                </label>
-                <label class="sta-field">
-                    <span>流式</span>
-                    <select class="sta-stream-mode">
-                        <option value="auto">自动（chat completion 逐字输出）</option>
-                        <option value="off">关闭（全文 + 打字机补放）</option>
-                    </select>
-                </label>
-                <label class="sta-field sta-switch">
-                    <span>读用户预设</span>
-                    <input class="sta-use-preset" type="checkbox" />
-                </label>
-                <label class="sta-field sta-switch">
-                    <span>带当前聊天</span>
-                    <input class="sta-chat-context" type="checkbox" />
-                </label>
-                <label class="sta-field sta-switch">
-                    <span title="开：写卡/写正文时把生成交给酒馆当前预设（继承破限、文风、采样），但角色卡、人设、世界书、聊天记录全部屏蔽；关：只发显式提示，预设完全不参与。也可以让 Agent 用 gen.mode 切换。">写卡时读预设</span>
-                    <input class="sta-gen-preset" type="checkbox" />
-                </label>
-                <label class="sta-field">
-                    <span>带入最近几条</span>
-                    <input class="sta-chat-turns" type="number" min="2" max="40" step="1" />
-                    <span class="sta-field-tip">发送任务时，把酒馆里正在进行的对话（最近这么多楼）一起交给 Agent，它才知道现在聊到哪，不用你把前情再说一遍。</span>
-                </label>
-                <label class="sta-field sta-switch">
-                    <span>计划先批准</span>
-                    <input class="sta-plan-mode" type="checkbox" />
-                </label>
-                <label class="sta-field sta-switch">
-                    <span>批次确认</span>
-                    <input class="sta-batch-confirm" type="checkbox" />
-                </label>
-                <label class="sta-field sta-switch">
-                    <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的 244 个工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。">聊天模型可调 Agent 工具</span>
-                    <input class="sta-register-tools" type="checkbox" />
-                </label>
-                <div class="sta-hint">模型：默认用酒馆「API 连接」里的当前配置，不需要另建连接。<br>能力：<span class="sta-bridge-state">检测中…</span></div>
-                <div class="sta-field sta-selfcheck-row">
-                    <span>自检</span>
-                    <button type="button" class="sta-btn ghost sta-selfcheck-btn">跑一次</button>
+
+                <div class="sta-group">
+                    <div class="sta-group-title">模型与生成</div>
+                    <label class="sta-field">
+                        <span>模型来源</span>
+                        <select class="sta-profile"></select>
+                    </label>
+                    <label class="sta-field">
+                        <span>最大步数</span>
+                        <input class="sta-maxsteps" type="number" min="1" max="100" />
+                    </label>
+                    <label class="sta-field">
+                        <span>单次输出上限（token）</span>
+                        <input class="sta-maxtokens" type="number" min="512" max="65536" step="512" />
+                        <span class="sta-field-tip">这条上限来自本插件，不是 API 页的 Max Response Length。太小则长回复会被切在半句，被切会自动续写，但一次写完更顺。</span>
+                        <span class="sta-chips">
+                            <button type="button" class="sta-chip" data-tokens="4096">4k</button>
+                            <button type="button" class="sta-chip" data-tokens="8192">8k</button>
+                            <button type="button" class="sta-chip" data-tokens="16384">16k</button>
+                            <button type="button" class="sta-chip" data-tokens="32768">32k</button>
+                        </span>
+                    </label>
+                    <label class="sta-field">
+                        <span>流式</span>
+                        <select class="sta-stream-mode">
+                            <option value="auto">自动（chat completion 逐字输出）</option>
+                            <option value="off">关闭（全文 + 打字机补放）</option>
+                        </select>
+                    </label>
                 </div>
-                <div class="sta-selfcheck-out">点「跑一次」，把下面这行发我就能定位手机端的问题。</div>
+
+                <div class="sta-group">
+                    <div class="sta-group-title">写卡与上下文</div>
+                    <label class="sta-field sta-switch">
+                        <span title="开：写卡/写正文时把生成交给酒馆当前预设（继承破限、文风、采样），但角色卡、人设、世界书、聊天记录全部屏蔽；关：只发显式提示，预设完全不参与。也可以让 Agent 用 gen.mode 切换。">写卡时读预设</span>
+                        <input class="sta-gen-preset" type="checkbox" />
+                    </label>
+                    <label class="sta-field sta-switch">
+                        <span>读用户预设</span>
+                        <input class="sta-use-preset" type="checkbox" />
+                    </label>
+                    <label class="sta-field sta-switch">
+                        <span>带当前聊天</span>
+                        <input class="sta-chat-context" type="checkbox" />
+                    </label>
+                    <label class="sta-field">
+                        <span>带入最近几条</span>
+                        <input class="sta-chat-turns" type="number" min="2" max="40" step="1" />
+                        <span class="sta-field-tip">发送任务时，把酒馆里正在进行的对话（最近这么多楼）一起交给 Agent，它才知道现在聊到哪，不用你把前情再说一遍。</span>
+                    </label>
+                </div>
+
+                <div class="sta-group">
+                    <div class="sta-group-title">确认与权限</div>
+                    <label class="sta-field">
+                        <span>审批策略</span>
+                        <select class="sta-approval-policy">
+                            <option value="auto">仅高危操作确认</option>
+                            <option value="write">写操作都确认</option>
+                            <option value="all">每步都确认</option>
+                        </select>
+                    </label>
+                    <label class="sta-field sta-switch">
+                        <span>计划先批准</span>
+                        <input class="sta-plan-mode" type="checkbox" />
+                    </label>
+                    <label class="sta-field sta-switch">
+                        <span>批次确认</span>
+                        <input class="sta-batch-confirm" type="checkbox" />
+                    </label>
+                </div>
+
+                <div class="sta-group">
+                    <div class="sta-group-title">长期设定</div>
+                    <label class="sta-field">
+                        <span>常驻指令（每轮都在，始终生效）</span>
+                        <textarea class="sta-instr" rows="3" placeholder="例如：写卡一律中文、变量写中文键名、不要用 XML 包裹 MVU 变量、UI 走 Galgame 暗金风"></textarea>
+                        <span class="sta-field-tip">放进 system 最前面，比本插件其余风格建议优先。适合放长期习惯，不适合放一次性的任务要求。</span>
+                    </label>
+                </div>
+
+                <div class="sta-group">
+                    <div class="sta-group-title">插件</div>
+                    <label class="sta-field sta-switch">
+                        <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的全部工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。">聊天模型可调 Agent 工具</span>
+                        <input class="sta-register-tools" type="checkbox" />
+                    </label>
+                    <div class="sta-hint">模型：默认用酒馆「API 连接」里的当前配置，不需要另建连接。<br>能力：<span class="sta-bridge-state">检测中…</span></div>
+                    <div class="sta-field sta-selfcheck-row">
+                        <span>自检</span>
+                        <button type="button" class="sta-btn ghost sta-selfcheck-btn">跑一次</button>
+                    </div>
+                    <div class="sta-selfcheck-out">点「跑一次」，把下面这行发我就能定位手机端的问题。</div>
+                </div>
             </div>
             <div class="sta-sessions" hidden>
                 <div class="sta-sessions-head">

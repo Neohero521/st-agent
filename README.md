@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.51.0**（双端控制层 + 聊天内工具零污染 + 写卡双模式）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.52.0**（双端控制层 + 聊天内工具零污染 + 写卡双模式 + 设计整修）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -76,6 +76,14 @@ enableServerPlugins: true
    - 「给这个正则加一条：把 `\[\[hp:(\d+)\]\]` 换成血条 HTML」
 3. 看它自己拆步骤、调工具。默认 **只对高危操作弹窗确认**，写操作直接做，每步结果可展开。
 
+### 界面
+
+![面板](docs/preview/desktop.jpg)
+
+左：对话（用户金气泡 / 工具行 / Agent 金边回复 / 审批卡）· 中：空态（星盘主视觉 + 任务卡）· 右：设置抽屉（五组）
+
+<div><img src="docs/preview/mobile.jpg" width="300" alt="移动端"> <img src="docs/preview/sessions.jpg" width="440" alt="会话面板"></div>
+
 ### 关键开关（设置抽屉）
 
 - **计划先批准**：模型先给 `<plan>`，你点「按此执行」才落盘。未批准时一条都不执行——写卡器同款语义。
@@ -123,6 +131,7 @@ adv-lib-compat*.js  版本探测、能力矩阵、通道选择（pure 版纯函�
 adv-lib-script*.js  脚本树归一与四作用域读写
 adv-lib-wb-pure.js  世界书 40 字段 / 绑定条目
 adv-lib-regex-pure.js 正则双口径互转与体检
+assets/             品牌与视觉资产（brand-glyph 字标 / brand-mark 徽标 / empty-hero 空态主视觉）
 tests/              node:test（82 项，含把真实模块跑在 mock 酒馆里的运行时回归）
 ```
 
@@ -146,6 +155,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.52** 视觉整修：一套设计系统（`--sta-gold-*` / `--sta-r-*` / `--sta-shadow-*` / 等宽数字）统一面板、气泡、抽屉与空态；新增品牌字标与星盘主视觉两件资产（CSS 背景引用，`assets/`）；空态改三段式、抽屉分五组、开关改纯 CSS 胶囊、工具行改等宽名 + 状态色左轨。详见 [`docs/v1.52-design.md`](docs/v1.52-design.md)。
 - **v1.51** 写卡双模式（预设读取开关）：`gen.mode` 切 `preset` / `isolated`，`gen.author` 按模式出一段正文。`preset` 让当前启用的 Chat Completion 预设接管 `ordered_prompts`（继承破限 / 文风 / 采样），同时把角色卡描述·性格·场景·对话示例、用户人设、世界书前后段、聊天记录全部 overrides 置空；`isolated` 走 `generateRaw` 只发显式提示。两条路都 `should_silence:true`，不进聊天。面板加「写卡时读预设」开关（默认关），设置项 `genPresetMode`。详见 [`docs/v1.51-gen-mode.md`](docs/v1.51-gen-mode.md)。
 - **v1.50.1** 修「装了扩展以后正常聊天不对劲」：旧版把 244 个工具逐个注册进 ST 的 `ToolManager`，而 ST 会把每个注册的工具定义塞进**每一次** chat completion 请求（`registerFunctionToolsOpenAI → data.tools`），预设一勾「函数调用」，正常角色卡聊天每轮都背着几百 KB 中文工具说明——token 暴涨、模型输出工具调用而不是正文。现在只注册 1 个总入口 `stagent`（`{tool,args}`），默认关，`shouldRegister` 动态跟随开关，启动时清理历史 `stagent_*` 注册与 `st-agent` 全局注入，`settings.enabled=false` 时一个都不挂。可用 `STAgent.chatTools.state() / purge()` 核对。
 - **v1.50** 双端控制层：`st.probe` 一次报清 ST 版本 / JSR 版本 / 逐函数缺口 / 每域实际通道；脚本四作用域 + 四个总闸打通；世界书绑定条目从「会误删」变成「受保护」；条目补官方 40 字段；`testRegex` 改走酒馆真实替换引擎；修 `characterId` 被当 avatar 的全局性 bug（`0` 解析不到当前卡）；楼层批量改删走 `setChatMessages` / `deleteChatMessages`。详见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
