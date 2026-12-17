@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
     maxTokens: 8192,   // 单次输出上限；写卡/长脚本体量下 4096 会半路被切，4096 时代常被截断
     approval: 'write', // auto | write | all
     registerChatTools: false,
+    quietMode: true,      // 完全隔离（默认开）：不往 ToolManager 挂任何工具、不留全局注入槽；v1.55
     maxHistoryChars: 24000,
     showToolArgs: true,
     planMode: true,       // 模型给出 <plan> 且本轮有写操作时，先批准计划再执行
@@ -30,7 +31,7 @@ export const DEFAULT_SETTINGS = {
     sessionLimit: 20,     // 最多保留多少个会话（超出按最后使用时间淘汰）
     sessionCharBudget: 1200000, // 会话总字符预算，超出后先压缩最旧会话
     instructions: '',     // 常驻指令（对标 DSH 的 AGENTS.md：每轮都进 system，始终生效）
-    schemaVersion: 5,     // 设置迁移标记（v1.53.1 起 = 5）
+    schemaVersion: 6,     // 设置迁移标记（v1.55 起 = 6）
 };
 
 export let settings = { ...DEFAULT_SETTINGS };

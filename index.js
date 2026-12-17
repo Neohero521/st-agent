@@ -14,6 +14,7 @@ import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamin
 import { askPlan, askApprovalBatch, askApproval, askPlanReview, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { setSubSink, listSubs } from './index-sub.js';
 import { registerChatTools, clearStaleInjectPrompts, syncChatTools, purgeChatTools, chatToolState } from './index-tools.js';
+import { enforceQuiet, scanIsolation, cleanIsolation } from './adv-lib-isolation.js';
 import { initSessions, flushSessions, getActiveSession, getSession, createSession, installSessionPersistence } from './index-sessions.js';
 import { toolByName, toolsPrompt, activeTools } from './tools.js';
 import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
@@ -80,6 +81,8 @@ export function initialize() {
         riskOf,
         // 聊天内工具：默认不注册；state 看当前有没有附着到聊天请求、purge 一键清掉
         chatTools: { state: () => chatToolState(), sync: () => syncChatTools(), purge: () => purgeChatTools() },
+        // v1.55 隔离：scan 看这个扩展有没有漏进正常聊天；clean 收拾干净；restore 还原预设
+        isolate: { scan: () => scanIsolation(), clean: opts => cleanIsolation(opts || {}), quiet: () => enforceQuiet() },
         streamChat: (list, handlers) => streamChatCompletion(list, handlers),
         askPlan,
         askApprovalBatch,
@@ -92,6 +95,9 @@ export function initialize() {
     // ToolManager，只要预设勾了「函数调用」，正常角色卡聊天每一轮都会带着这些工具定义。
     try {
         registerChatTools();
+        // v1.55：启动即静默——ToolManager 注册 + extensionPrompts 自己的注入槽一起清。
+        // 这两条是「别的输入框发出去的内容被插件带偏」的主要通道，不需要用户先发现再点清理。
+        enforceQuiet();
         clearStaleInjectPrompts();
     } catch { /* 清不动不影响面板 */ }
     if (!settings.enabled) return;
@@ -103,6 +109,14 @@ export function initialize() {
     buildMenuEntry();
     populateProfiles();
     syncSettingsUI();
+    // 预设是被插件影响得最狠的一条：preset.promptAdd/Edit 改的是「当前预设」，
+    // 而任何输入框发出的请求都用这份预设。启动时扫一次，有残留就在面板里说清楚怎么清。
+    try {
+        const leaks = scanIsolation();
+        if (leaks.total > 0) {
+            addLog('warn', `隔离自检：有 ${leaks.total} 处本插件产物可能影响正常聊天（约 ${leaks.leak_chars} 字符/轮）。在面板里跑 st.isolate {"action":"clean","deep":true,"confirm":true} 清理，或用设置里的「一键清理残留」。`);
+        }
+    } catch { /* 自检失败不影响使用 */ }
     refreshBridgeState().then(() => registerChatTools());
 
     // 打开扩展设置面板时同步

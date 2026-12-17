@@ -10,6 +10,7 @@
  */
 import { getContext } from '../../../extensions.js';
 import { promptBrief, presetView, presetSnapshot } from './adv-lib-preset-pure.js';
+import { snapshotPreset } from './adv-lib-isolation.js';
 
 const c = () => getContext();
 
@@ -116,6 +117,9 @@ async function presetPromptEdit({
     if (!Object.keys(patch).length) throw new Error('没有要改的字段');
 
     const api = th();
+    // v1.55：改预设＝改所有聊天请求的提示词（任何输入框都受影响）。改之前留一份快照，
+    // st.isolate {"action":"restore","confirm":true} 可以整份还原。
+    try { snapshotPreset(name); } catch { /* 快照失败不挡改动 */ }
     let before = null;
     let after = null;
     await api.updatePresetWith(name, preset => {
@@ -135,6 +139,7 @@ async function presetPromptAdd({
 } = {}) {
     if (!prompt_name) throw new Error('需要 prompt_name（显示名）');
     const api = th();
+    try { snapshotPreset(name); } catch { /* 快照失败不挡改动 */ }
     const newId = id || (globalThis.crypto?.randomUUID?.() ?? `stagent_${Date.now()}`);
     let added = null;
     await api.updatePresetWith(name, preset => {
@@ -157,6 +162,7 @@ async function presetPromptAdd({
 async function presetPromptRemove({ name = 'in_use', id, prompt_name } = {}) {
     if (!id && !prompt_name) throw new Error('需要 id 或 prompt_name');
     const api = th();
+    try { snapshotPreset(name); } catch { /* 快照失败不挡改动 */ }
     let removed = null;
     await api.updatePresetWith(name, preset => {
         const target = findPrompt(preset, id || prompt_name);
@@ -171,6 +177,7 @@ async function presetPromptRemove({ name = 'in_use', id, prompt_name } = {}) {
 
 async function presetPromptOrder({ name = 'in_use', orders = {}, enabled = {}, sequence } = {}) {
     const api = th();
+    try { snapshotPreset(name); } catch { /* 快照失败不挡改动 */ }
     let changed = 0;
     await api.updatePresetWith(name, preset => {
         if (Array.isArray(sequence) && sequence.length) {

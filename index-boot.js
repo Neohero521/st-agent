@@ -51,6 +51,14 @@ export function loadSettings() {
         c.extensionSettings[MODULE] = settings;
         c.saveSettingsDebounced?.();
     }
+    // v1.55：默认开启「完全隔离」。老存档里如果聊天工具还勾着，升级时直接压住一次，
+    // 并把这条通道写进设置里（用户以后想开，得先自己关掉完全隔离）。
+    if ((Number(raw.schemaVersion) || 0) < 6) {
+        settings.quietMode = true;
+        settings.schemaVersion = 6;
+        c.extensionSettings[MODULE] = settings;
+        c.saveSettingsDebounced?.();
+    }
     // 兜住手改存档 / 老版本迁移留下的非法值：maxSteps=NaN 会让 while 一次都不循环，
     // 直接吐"已达到最大步数"；maxTokens 过大则每次请求都被服务端打回。
     settings.maxSteps = clampNum(settings.maxSteps, 1, 100, DEFAULT_SETTINGS.maxSteps);

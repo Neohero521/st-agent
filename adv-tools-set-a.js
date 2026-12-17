@@ -1,6 +1,7 @@
 import { c, participants, indexOfId, roleOf, msgVars, parseValue, stringifyValue, persistChat, refreshMessage, varStore, readVar, writeVar, deleteVar, describeMessage, getMessages, setMessage, createMessage, deleteMessages, swipeMessage } from './adv-lib-core.js';
 import { entryFields, loadBook, getEntries, setEntry, deleteEntry, bindChatBook, POSITIONS, ROLES, setInject, clearInject, listInject } from './adv-lib-world.js';
 import { allRegexes, buildRegExp, testRegex, setRegexEnabled, loadPreset, listPresets, setPersona, helper, helperInfo, listScripts, setScript, scriptMod, getScriptModule } from './adv-lib-ext.js';
+import { settings } from './index-state.js';
 import { branchChatAt, renameChatTo, attachedTriggers, triggerList, detachTrigger, attachTrigger, addTrigger, removeTrigger, listTriggers, personaAvatar, listPersonas, setPersonaDesc, switchPersona, listGroups, activateGroup, countTokens, expandMacros, genInfo, stopGen, setGlobalBook, qrApi, persistQuickReplies, qrSets, qrList, qrCreateSet, qrAdd, qrDelete, qrRun, searchAllChats, genRaw, SAMPLER_KEYS, samplerStore, samplerGet, samplerSet } from './adv-lib-aux.js';
 
 export const ADV_TOOLS_A = [
@@ -82,6 +83,9 @@ export const ADV_TOOLS_A = [
         params: { key: '注入槽位名，默认 st-agent', text: '文本', position: 'in_prompt|in_chat|before_prompt', depth: 'in_chat 时的深度', role: 'system|user|assistant', scan: '是否允许世界书扫描', confirm: 'boolean 长文本（>1200 字符）必填 true' },
         run: a => {
             const text = String(a.text || '');
+            if (settings.quietMode !== false && a.confirm !== true) {
+                throw new Error('已开启「完全隔离」：全局注入会进每一张卡的每一轮提示词，任何输入框发出的请求都带着它。确实要临时注入就传 confirm:true，或先在扩展设置里关掉完全隔离');
+            }
             if (text.length > 1200 && a.confirm !== true) {
                 throw new Error(`这段注入有 ${text.length} 字符，会进每一张卡每一轮的提示词。确实要常驻就传 confirm:true；只是这张卡的设定请写世界书条目（world.upsertEntry）`);
             }

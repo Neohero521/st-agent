@@ -45,7 +45,9 @@ globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) 
 const state = await import(path.join(extDir, 'index-state.js'));
 const tools = await import(path.join(extDir, 'index-tools.js'));
 
-const setFlags = (enabled, registerChatTools) => state.setSettings({ ...state.settings, enabled, registerChatTools });
+// quietMode 默认是开的（v1.55 完全隔离）。这些用例测的是「开关本身」，所以显式关掉隔离；
+// 「隔离是否压住开关」由 tests/isolation.test.mjs 覆盖。
+const setFlags = (enabled, registerChatTools, quietMode = false) => state.setSettings({ ...state.settings, enabled, registerChatTools, quietMode });
 
 test('默认关：清掉旧版 stagent_* 注册，不碰别人的工具，不注册总入口', () => {
     registry.set('stagent_char_list', { name: 'stagent_char_list' });

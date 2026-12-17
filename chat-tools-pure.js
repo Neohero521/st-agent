@@ -37,7 +37,9 @@ export function chatToolNamesToPurge(registered, toolNames = []) {
 
 /** 是否允许把总入口挂到聊天请求上。两个开关都为真才挂。 */
 export function shouldAttachChatTools(settings = {}) {
-    return settings.enabled === true && settings.registerChatTools === true;
+    // quietMode（完全隔离）是一道硬闸：开了它，就算「聊天模型可调 Agent 工具」还勾着也不挂。
+    // 留着那个勾只是记录用户意图，真正决定往请求里塞不塞工具的是这里。
+    return settings.enabled === true && settings.registerChatTools === true && settings.quietMode !== true;
 }
 
 /** 总入口的英文名仍叫 stagent；展示名与描述都写明「只在要改酒馆数据时用」。 */

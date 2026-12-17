@@ -11,6 +11,7 @@ import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, s
 import { registerChatTools } from './index-tools.js';
 import { createSession, switchSession, deleteSession, renameSession, renderSessionList, sessionDiag } from './index-sessions.js';
 import { journalInfo } from './index-persist.js';
+import { enforceQuiet, scanIsolation, cleanIsolation } from './adv-lib-isolation.js';
 
 /* ------------------------------ UI ------------------------------ */
 
@@ -154,9 +155,18 @@ export function buildPanel() {
                 <div class="sta-group">
                     <div class="sta-group-title">插件</div>
                     <label class="sta-field sta-switch">
-                        <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的全部工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。">聊天模型可调 Agent 工具</span>
+                        <span title="开启后本扩展不往酒馆的聊天请求里加任何东西：不挂工具定义、不留全局注入槽。写卡/改卡只在你主动开面板执行时发生。">完全隔离（不影响正常聊天）</span>
+                        <input class="sta-quiet-mode" type="checkbox" />
+                    </label>
+                    <label class="sta-field sta-switch">
+                        <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的全部工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。完全隔离开启时此项不生效。">聊天模型可调 Agent 工具</span>
                         <input class="sta-register-tools" type="checkbox" />
                     </label>
+                    <div class="sta-field sta-selfcheck-row">
+                        <span>隔离自检</span>
+                        <button type="button" class="sta-btn ghost sta-isolate-btn">扫一次</button>
+                    </div>
+                    <div class="sta-selfcheck-out sta-isolate-out">查：工具注册 / 全局注入 / 预设里带本插件署名的提示词 / 事件触发器 / 本插件全局正则。</div>
                     <div class="sta-hint">模型：默认用酒馆「API 连接」里的当前配置，不需要另建连接。<br>能力：<span class="sta-bridge-state">检测中…</span></div>
                     <div class="sta-field sta-selfcheck-row">
                         <span>自检</span>
@@ -203,6 +213,9 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const planMode = root.querySelector('.sta-plan-mode');
     const batchConfirm = root.querySelector('.sta-batch-confirm');
     const regTools = root.querySelector('.sta-register-tools');
+    const quietMode = root.querySelector('.sta-quiet-mode');
+    const isolateBtn = root.querySelector('.sta-isolate-btn');
+    const isolateOut = root.querySelector('.sta-isolate-out');
     const sessionsBtn = root.querySelector('.sta-sessions-btn');
     const sessPanel = root.querySelector('.sta-sessions');
     const sessList = root.querySelector('.sta-sessions-list');
@@ -210,7 +223,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const newSess = root.querySelector('.sta-new-session');
     const sessCount = root.querySelector('.sta-sessions-count');
 
-    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, usePreset, genPreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
+    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, quietMode, usePreset, genPreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
 
     root.querySelector('.sta-fab').addEventListener('click', () => togglePanel(true));
     root.querySelector('.sta-close').addEventListener('click', () => togglePanel(false));
@@ -278,6 +291,34 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     planMode.addEventListener('change', () => { settings.planMode = planMode.checked; saveSettings(); });
     batchConfirm.addEventListener('change', () => { settings.batchConfirm = batchConfirm.checked; saveSettings(); });
     regTools.addEventListener('change', () => { settings.registerChatTools = regTools.checked; saveSettings(); registerChatTools(); });
+    quietMode.addEventListener('change', () => {
+        settings.quietMode = quietMode.checked;
+        saveSettings();
+        try { registerChatTools(); enforceQuiet(); } catch { /* 清不动不影响开关 */ }
+        syncSettingsUI();
+    });
+    isolateBtn.addEventListener('click', () => {
+        try {
+            const before = scanIsolation();
+            if (!before.total) {
+                isolateOut.textContent = '干净：工具注册 / 全局注入 / 预设 / 触发器 / 全局正则里都没有本插件的东西。';
+                return;
+            }
+            const lines = [
+                `工具注册 ${before.chat_tools.length} 个`,
+                `全局注入 ${before.injects.length} 条`,
+                `预设里带署名的提示词 ${before.preset_prompts.length} 条`,
+                `启用中的触发器 ${before.triggers.length} 个`,
+                `全局正则 ${before.regexes.length} 条`,
+            ].join('；');
+            const go = window.confirm(`检出：${lines}。\n\n清理会删掉本插件写进当前预设的提示词、停用本插件的全局正则与触发器（用户自己写的内容不动）。继续？`);
+            if (!go) { isolateOut.textContent = `只扫描，未清理。${lines}`; return; }
+            const r = cleanIsolation({ deep: true, confirm: true });
+            isolateOut.textContent = `已清理：工具 ${r.removedTools.length} 个、注入 ${r.clearedKeys.length} 条、预设 ${r.preset_removed.length} 条、触发器 ${r.triggers_stopped} 个、正则 ${r.regex_disabled.length} 条。`;
+        } catch (error) {
+            isolateOut.textContent = `清理失败：${error?.message || error}`;
+        }
+    });
 
     /* ---------- 会话列表 ---------- */
 
