@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.58.0**（纯酒馆操控层 + 可靠 Agent 内核：未知工具纠错、空轮/临时错误自动重试、末步收尾）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.59.0**（对标最新 DSH：重复守卫支持成功等待重置/状态更新透明，历史压缩保持工具调用与回执配对）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -154,6 +154,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 ## 版本要点
 
 - **v1.58.0** Agent 内核可靠性：未知工具候选纠错与已删域指路；空轮按协议自动纠正重试（≤2）；429/5xx/网络抖动退避重试（≤2）；最大步数前注入收尾指令。新增 `index-agent-policy.js` 与 `tests/agent-policy.test.mjs`，npm test 101/101。详见 [`docs/v1.58-agent-kernel.md`](docs/v1.58-agent-kernel.md)。
+- **v1.59.0** 对标 DSH 0.3：`repeat-tool-reminder` 口径对齐（`job.output`/`sub.result` 成功等待重置链，`goal.update`/`team.task.update` 等状态更新透明，被拒调用计数）；新增 `index-history-pure.js`，压缩时保护工具调用/回执配对。npm test 111/111。详见 [`docs/v1.59-dsh-parity.md`](docs/v1.59-dsh-parity.md)。
 - **v1.57.0** 精简为纯操控层：删除 MVU/EJS/前端模板/条目与脚本生成器/全部审计器/成套写卡/写卡双模式共 30 个工具、11 个专用库与 6 个测试文件；系统提示重写为操控协议，空态与设置项同步清理。保留 ST/JSR 全量 CRUD、`th.call` 直通、隔离层、预设读取、批量与回滚、Agent 运行时。工具 249→219（桥接 228），npm test 86 项全过。详见 [`docs/v1.57-pure-control.md`](docs/v1.57-pure-control.md)。
 - **v1.56.1** 预设读取复查：按 ST 1.19.1 `PromptManager` 真实口径修四处——启用状态改读 `prompt_order` 角色组（旧实现把互斥单选菜单全部注入）；位置识别补 `injection_position/depth/order`；`injection_trigger` 非 normal 的块跳过；渲染协议只跳过 ≤800 字纯格式短块，避免误杀长文风块。新增 `promptOrderGroup` / `activePresetPrompts`，`gen.author` 工具检测只扫启用块。npm test 127 项 126 pass / 1 skip。
 - **v1.56.0** 预设协议隔离：遇到 SoliUmbra「小猫之神」这类**协议型预设**（`SPresetSettings` JSON 配置、`<<<|catgodml|…>>>` 宏、`soliumbra_reply` / `reply` 工具、`<game>` / `<summary>` / `<options>` / `<think_nya>` 渲染标签），不再原样灌进 Agent 提示——配置块、工具协议块、渲染标签协议块一律跳过（语义块全保留，跳过数量与原因写进提示），catgodml 宏与注释宏清掉；系统提示明确「预设私有标签与工具在本会话不生效，只取文风」。`gen.author` 的 preset 模式识别工具型预设后，把酒馆里**别人已注册**的工具带进请求（`stagent*` 仍不注册），并从 `tool_calls` 的 `game_content` 取回正文、脱掉 `<game>` 壳、丢掉 `think_nya`；空正文诊断增加「只有工具调用」分支。这就是「预设一开，思考完就没正文」的根因修法。新增 `tests/preset-protocol.test.mjs` 10 项，npm test 121 项 120 pass / 1 skip。详见 [`docs/v1.56-preset-protocol.md`](docs/v1.56-preset-protocol.md)。

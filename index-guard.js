@@ -9,12 +9,28 @@
  *    超时返回 `Error: tool call timed out after <ms>ms`（TOOL_TIMEOUT），未声明的原样放行。
  */
 
-// 默认阈值：重复 3 次短提醒，5、8 次详细提醒（DSH 基础组合包默认值）
+// 默认阈值：重复 3 次短提醒，5、8 次详细提醒（DSH 0.3 repeat-tool-reminder 默认值）
 const THRESHOLDS = [3, 5, 8];
-// 与 DSH 示例一致把 todo_write 排除在外：写清单本身不是「卡住」
-const EXCLUDE = new Set(['todo.write']);
+// 记录类工具对重复链「透明」：既不计数也不重置，避免穿插的清单/状态更新掩盖循环。
+// 对齐 DSH 基础组合包的 todo_write / team_task_update / update_goal。
+const EXCLUDE_PATTERNS = ['todo.write', 'team.task.update', 'goal.update'];
+// 成功的状态观察/等待类调用会结束重复链：它们参数相同但结果随时间变化，
+// 不是原地打转。失败或被拒仍照常计数（对齐 DSH 的 wait_agent/job_output）。
+const RESTART_ON_SUCCESS_PATTERNS = ['job.output', 'sub.result'];
 // 详细提醒里最多显示多少字符参数
 const ARG_PREVIEW = 500;
+
+/** 仅支持尾部/中段 * 通配的工具名匹配；无 * 时精确匹配。 */
+function matchPattern(name, pattern) {
+    const n = String(name || '');
+    const p = String(pattern || '');
+    if (!p.includes('*')) return n === p;
+    const re = new RegExp('^' + p.split('*').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+    return re.test(n);
+}
+function matchesAny(name, patterns) {
+    return patterns.some(p => matchPattern(name, p));
+}
 
 /** 声明了限时的工具及其预算（毫秒）。没声明的工具不设上限。 */
 const TOOL_TIMEOUTS = {
@@ -40,12 +56,25 @@ export function resetRepeat() {
 }
 
 /**
- * 记一次直接的工具调用。返回提醒文本（命中阈值时），否则 null。
+ * 记一次工具调用（在拿到执行结果后调用）。返回提醒文本（命中阈值时），否则 null。
+ * @param {string} tool 工具名
+ * @param {*} args 参数
+ * @param {{ok?:boolean, denied?:boolean}} [outcome]
+ *   ok=false 或 denied=true 都按失败计数；restart 类工具只有成功才重置链。
+ *
  * 被用户拒绝的调用也算——反复尝试被拒的调用正是要打破的循环。
  */
-export function noteRepeat(tool, args) {
+export function noteRepeat(tool, args, outcome = {}) {
     const name = String(tool || '');
-    if (EXCLUDE.has(name)) return null;   // 不计也不重置：透明
+    const ok = outcome.ok !== false && !outcome.denied;
+
+    // 成功的等待/轮询类调用先结束链，且自身不计数（优先级高于 exclude，对齐 DSH）。
+    if (ok && matchesAny(name, RESTART_ON_SUCCESS_PATTERNS)) {
+        chain = { key: '', count: 0 };
+        return null;
+    }
+    if (matchesAny(name, EXCLUDE_PATTERNS)) return null;   // 不计也不重置：透明
+
     let key;
     try { key = name + '|' + canon(args); } catch { key = name + '|' + String(args); }
     if (key !== chain.key) {

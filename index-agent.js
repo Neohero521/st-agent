@@ -371,13 +371,13 @@ export async function runAgent(task) {
                     });
                     continue;
                 }
-                // 循环卫生：同一工具 + 完全相同的参数连续调用，到 3/5/8 次给一句提醒（只建议不否决）
-                const repeatNote = noteRepeat(call.name, call.args);
                 if (denied.has(call)) {
+                    // 被拒调用也计入重复链（DSH post-execute 口径），反复撞审批同样要提醒。
+                    const deniedNote = noteRepeat(call.name, call.args, { denied: true });
                     addLog('tool', call.name, '已被用户拒绝', 'denied', riskOf(call));
                     messages.push({
                         role: 'user',
-                        content: `<tool_result name="${call.name}" ok="false">用户拒绝执行该操作。</tool_result>${repeatNote ? `\n${repeatNote}` : ''}`,
+                        content: `<tool_result name="${call.name}" ok="false">用户拒绝执行该操作。</tool_result>${deniedNote ? `\n${deniedNote}` : ''}`,
                     });
                     continue;
                 }
@@ -408,6 +408,9 @@ export async function runAgent(task) {
                 // 超预算的结果先落一份会话级 spill，再把修剪版塞回上下文：截断不丢信息，要细节时模型能自己取
                 const spillId = pushSpill(session, call.name, payload);
                 const spilled = spillId ? `\n（结果过长，已存为 spill #${spillId}（原文 ${String(payload).length} 字）。要看细节用 spill.read 带 id 与 offset 分段取，不要重复调用同一个工具）` : '';
+                // 循环卫生在拿到成败后记账：job.output/sub.result 等成功等待会重置链，
+                // 失败调用与普通重复仍在 3/5/8 次给提醒（只建议、不否决）。
+                const repeatNote = noteRepeat(call.name, call.args, { ok });
                 messages.push({
                     role: 'user',
                     content: `<tool_result name="${call.name}" ok="${ok}">${pruneResultText(payload)}${spilled}</tool_result>${repeatNote ? `\n${repeatNote}` : ''}`,

@@ -11,6 +11,9 @@ import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, s
 import { registerChatTools } from './index-tools.js';
 import { toolByName, toolsPrompt, activeTools } from './tools.js';
 import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
+import { sumChars, compactHistory as compactHistoryImpl } from './index-history-pure.js';
+
+export { sumChars } from './index-history-pure.js';
 
 /* ------------------------------ 循环 ------------------------------ */
 
@@ -337,45 +340,9 @@ export function extractFinal(text) {
     return null;
 }
 
-export function sumChars(list) {
-    return list.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0);
-}
-
 export function compactHistory(list) {
     const cap = Number(settings.maxHistoryChars) || 24000;
-    const arr = Array.isArray(list) ? list : [];
-    if (sumChars(arr) <= cap) return arr;
-    // ① 先把长条目压短：早期工具结果没必要一直占着窗口。
-    //    最近 3 条一律不动——刚拿到的工具结果就是这一步判断的依据，截短等于让模型瞎猜。
-    const compacted = arr.map((m, i) => {
-        if (i <= 1) return m; // system + 首条任务
-        if (i >= arr.length - 3) return m;
-        if (typeof m.content !== 'string') return m;
-        if (m.content.length <= 600) return m;
-        return { ...m, content: m.content.slice(0, 400) + `\n…（早期结果已压缩，原 ${m.content.length} 字符）` };
-    });
-    if (sumChars(compacted) <= cap) return compacted;
-    // ② 压完还超，就硬裁：system 必留，其余按「从最近往前」装到预算满为止。
-    //    长会话（几十轮 + 每步 12k 的工具回执）不裁的话，每一步都会顶到模型窗口，
-    //    表现就是频繁 400 / 半句截断，而不是"模型不想写"。
-    const head = compacted[0] && compacted[0].role === 'system' ? [compacted[0]] : [];
-    const body = compacted.slice(head.length);
-    // system 本身就常占两万多字，不能拿总预算去减它——否则历史会被裁到只剩一条。
-    // 给对话部分保底 8k 字符，够容纳最近几步的工具回执与结论。
-    const bodyCap = Math.max(8000, cap - sumChars(head));
-    const keep = [];
-    let used = 0;
-    for (let i = body.length - 1; i >= 0; i--) {
-        const len = typeof body[i].content === 'string' ? body[i].content.length : 0;
-        if (keep.length >= 2 && used + len > bodyCap) break;
-        keep.unshift(body[i]);
-        used += len;
-    }
-    if (keep.length < body.length) {
-        // 交代一句被省掉的部分：不写的话模型会以为上下文凭空断了
-        keep.unshift({ role: 'user', content: `（更早的 ${body.length - keep.length} 条上下文已省略，只为控住窗口）` });
-    }
-    return [...head, ...keep];
+    return compactHistoryImpl(list, cap, { bodyMinChars: 8000 });
 }
 
 /* ---------------------- 截断检测与自动续写 ---------------------- */
