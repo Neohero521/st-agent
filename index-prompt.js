@@ -82,7 +82,7 @@ function readPresetBlocks() {
 
         let text = collected.text;
         if (collected.truncated) {
-            text += String.fromCharCode(10) + `…（预设共 ${collected.chars} 字，已按上限 ${collected.limit} 字截断；要全文用 preset.get）`;
+            text += String.fromCharCode(10) + `…（预设共 ${collected.chars} 字，已按上限 ${collected.limit} 字截断；把「预设上限字数」设成 0 即全文，或用 preset.get 读全文）`;
         }
         try { text = c.substituteParams?.(text) || text; } catch { /* 宏展开失败就用原文 */ }
         return { name: collected.name, text, blocks: collected.blocks.length, truncated: collected.truncated };

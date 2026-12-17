@@ -42,6 +42,15 @@ export function loadSettings() {
         c.extensionSettings[MODULE] = settings;
         c.saveSettingsDebounced?.();
     }
+    // v1.53.1：预设读取补全后，「读用户预设」默认开、且不限字数（0 = 全文）。
+    // 老存档里如果被关过，迁移时开一次；之后仍可在抽屉里手动关。
+    if ((Number(raw.schemaVersion) || 0) < 5) {
+        settings.usePreset = true;
+        if (!settings.presetCharLimit) settings.presetCharLimit = 0;
+        settings.schemaVersion = 5;
+        c.extensionSettings[MODULE] = settings;
+        c.saveSettingsDebounced?.();
+    }
     // 兜住手改存档 / 老版本迁移留下的非法值：maxSteps=NaN 会让 while 一次都不循环，
     // 直接吐"已达到最大步数"；maxTokens 过大则每次请求都被服务端打回。
     settings.maxSteps = clampNum(settings.maxSteps, 1, 100, DEFAULT_SETTINGS.maxSteps);
@@ -50,7 +59,7 @@ export function loadSettings() {
     settings.maxHistoryChars = clampNum(settings.maxHistoryChars, 2000, 200000, DEFAULT_SETTINGS.maxHistoryChars);
     settings.sessionLimit = clampNum(settings.sessionLimit, 1, 200, DEFAULT_SETTINGS.sessionLimit);
     settings.sessionCharBudget = clampNum(settings.sessionCharBudget, 50000, 5000000, DEFAULT_SETTINGS.sessionCharBudget);
-    settings.presetCharLimit = clampNum(settings.presetCharLimit, 1000, 60000, DEFAULT_SETTINGS.presetCharLimit);
+    settings.presetCharLimit = clampNum(settings.presetCharLimit, 0, 200000, DEFAULT_SETTINGS.presetCharLimit);
     if (!['auto', 'write', 'all'].includes(settings.approval)) settings.approval = DEFAULT_SETTINGS.approval;
     if (!['auto', 'off'].includes(settings.streamMode)) settings.streamMode = DEFAULT_SETTINGS.streamMode;
     if (!['preset', 'isolated'].includes(settings.genPresetMode)) settings.genPresetMode = DEFAULT_SETTINGS.genPresetMode;

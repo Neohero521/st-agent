@@ -11,9 +11,10 @@
  * 做成不依赖浏览器与酒馆的纯函数，两个调用方共用，测试也能直接测。
  */
 
-export const DEFAULT_PRESET_CHAR_LIMIT = 12000;
+/** v1.53.1：0 = 全文不截断（用户要求「每次发送都带上完整预设」）。 */
+export const DEFAULT_PRESET_CHAR_LIMIT = 0;
 export const MIN_PRESET_CHAR_LIMIT = 1000;
-export const MAX_PRESET_CHAR_LIMIT = 60000;
+export const MAX_PRESET_CHAR_LIMIT = 200000;
 
 /** 这些 id 是 PromptManager 的占位符，本体内容由酒馆在生成时填充，读出来只有空壳。 */
 export const PLACEHOLDER_IDS = [
@@ -23,8 +24,10 @@ export const PLACEHOLDER_IDS = [
 
 export function clampPresetCharLimit(v, fallback = DEFAULT_PRESET_CHAR_LIMIT) {
     const n = Number(v);
-    if (!Number.isFinite(n) || n <= 0) return fallback;
-    return Math.min(MAX_PRESET_CHAR_LIMIT, Math.max(MIN_PRESET_CHAR_LIMIT, Math.round(n)));
+    if (!Number.isFinite(n) || n === 0) return 0;          // 0 / 空 / 非法 → 全文
+    if (n < 0) return fallback;
+    if (n < MIN_PRESET_CHAR_LIMIT) return MIN_PRESET_CHAR_LIMIT;
+    return Math.min(MAX_PRESET_CHAR_LIMIT, Math.round(n));
 }
 
 export function positionOf(p) {
@@ -162,6 +165,7 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
     if (!blocks.length) return null;
 
     const lim = clampPresetCharLimit(limit);
+    // lim === 0：全文，一段不剪
     const parts = [];
     let used = 0;
     let truncated = false;
@@ -170,6 +174,7 @@ export function collectPresetBlocks(oaiSettings, { limit = DEFAULT_PRESET_CHAR_L
             ? `【${b.name}｜${b.role}】`
             : `【${b.name}｜${b.role}｜${b.position}】`;
         const piece = `${head}\n${b.content}`;
+        if (lim === 0) { parts.push(piece); used += piece.length + 2; continue; }
         const room = lim - used;
         if (room <= 0) { truncated = true; break; }
         if (piece.length > room) {

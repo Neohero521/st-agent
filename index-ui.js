@@ -117,8 +117,8 @@ export function buildPanel() {
                     </label>
                     <label class="sta-field">
                         <span>预设上限字数</span>
-                        <input class="sta-preset-limit" type="number" min="1000" max="60000" step="1000" />
-                        <span class="sta-field-tip">「读用户预设」时，把预设里所有提示词（含插入到聊天中的破限、nudge、作者注）拼进系统提示，总量按这个字数截断。默认 12000；设很大要注意上下文预算，读全文可以用 preset.get。</span>
+                        <input class="sta-preset-limit" type="number" min="0" max="200000" step="1000" />
+                        <span class="sta-field-tip">「读用户预设」时，把预设里所有提示词（含插入到聊天中的破限、nudge、作者注）拼进系统提示，每次请求都带上。默认 0 = 全文不截断；填正数才按字数封顶，预设特别长时可用来省上下文。</span>
                     </label>
                 </div>
 
@@ -271,7 +271,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
         syncSettingsUI();
     });
     presetLimit.addEventListener('change', () => {
-        settings.presetCharLimit = Math.min(60000, Math.max(1000, Number(presetLimit.value) || 12000));
+        settings.presetCharLimit = Math.min(200000, Math.max(0, Number(presetLimit.value) || 0));
         saveSettings();
         syncSettingsUI();
     });

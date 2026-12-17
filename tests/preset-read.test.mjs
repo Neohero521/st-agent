@@ -117,13 +117,21 @@ test('collectPresetBlocks 到上限就停并标 truncated', () => {
     assert.equal(out.truncated, true);
     assert.equal(out.text.length, 1000);
     assert.equal(out.limit, 1000);
+
+    // 默认（limit 0）= 全文，一段不剪
+    const full = collectPresetBlocks({ preset_settings_openai: 'x', prompts: huge });
+    assert.equal(full.truncated, false);
+    assert.ok(full.text.length > 5000);
+    assert.equal(full.limit, 0);
 });
 
-test('clampPresetCharLimit 兜住非法值', () => {
-    assert.equal(clampPresetCharLimit(undefined), 12000);
-    assert.equal(clampPresetCharLimit('abc'), 12000);
+test('clampPresetCharLimit：0/空 = 全文，正数才封顶', () => {
+    assert.equal(clampPresetCharLimit(undefined), 0);
+    assert.equal(clampPresetCharLimit('abc'), 0);
+    assert.equal(clampPresetCharLimit(0), 0);
+    assert.equal(clampPresetCharLimit(-5), 0);
     assert.equal(clampPresetCharLimit(10), 1000);
-    assert.equal(clampPresetCharLimit(999999), 60000);
+    assert.equal(clampPresetCharLimit(999999), 200000);
     assert.equal(clampPresetCharLimit(8000), 8000);
 });
 
