@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.56.1**（双端控制层 + 完全隔离 + 预设协议隔离 + 写卡双模式 + 设计整修 + 预设读取补全 + 输出质量 + 全仓审计）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.57.0**（纯酒馆操控层：SillyTavern + 酒馆助手全量读写执行；已移除 MVU/EJS 生成器、写卡模板、审计器与创作护栏）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -10,14 +10,14 @@
 
 ## 能干什么
 
-工具总数 **249 个**（未装桥接 249 / 装桥接 258）。按域分组：
+工具总数 **219 个**（未装桥接 219 / 装桥接 228）。按域分组：
 
 | 域 | 典型工具 | 说明 |
 |---|---|---|
 | 角色卡 | `char.list` `char.get` `char.create` `char.update` `char.export` `char.import` | 改卡走 `merge-attributes` 顶层 + `data` 双写，v1.11 跳过 `UNSET_SENTINEL` 陷阱 |
 | 世界书 | `world.*` `entry.*` | 条目用官方 `order` / `disable` 字段；写完可三档激活（常驻 / 关键词 / 向量） |
 | 聊天 | `chat.*` `msg.*` `swipe` | 楼层重排、swipe 切换、批量写入与读取 |
-| MVU 变量 | `var.get` `var.set` `var.delete` `lb.*` | 读写 `stat_data`，兼容楼层变量与全局变量 |
+| 变量 | `var.get` `var.set` `var.patch` `var.delete` `lb.*` | 四作用域变量读写与深合并，兼容楼层 / 聊天 / 全局 / 角色变量 |
 | 注入 | `inject.set` `inject.clear` `inject.list` | 世界书条目注入位置的绑定与清理 |
 | 正则 | `regex.*` | 走官方落盘端点 `regex`，改完立即生效 |
 | 预设 / 人格 | `preset.*` `persona.*` | 逐条读默认正文全文 + 完整采样设置；`preset.get` 给整份快照（含原始 JSON），写入支持列表枚举 |
@@ -71,7 +71,7 @@ enableServerPlugins: true
 1. 点悬浮球（手机端：魔杖菜单 → ST Agent）。
 2. 输入框交代任务，例如：
    - 「给『张一鸣』这张卡加一个世界书条目，关键词是『旧城区』，内容是……，常驻蓝灯」
-   - 「把当前聊天里所有 MVU 变量的好感度 +1」
+   - 「把当前聊天变量里的好感度 +1」
    - 「新建一个酒馆助手脚本，把楼层里的 `<status>` 渲染成状态条」
    - 「给这个正则加一条：把 `\[\[hp:(\d+)\]\]` 换成血条 HTML」
 3. 看它自己拆步骤、调工具。默认 **只对高危操作弹窗确认**，写操作直接做，每步结果可展开。
@@ -89,8 +89,7 @@ enableServerPlugins: true
 - **计划先批准**：模型先给 `<plan>`，你点「按此执行」才落盘。未批准时一条都不执行——写卡器同款语义。
 - **批次确认**：同一轮多个写操作合并成一张卡，「全部执行 / 只执行安全的 / 全不执行」。
 - **流式**：默认走酒馆 chat completion 逐字输出；遇到 Tauri / 老 WebView 的 `pipeThrough` 报错会自动降级为「全文 + 打字机」。
-- **聊天模型可调 Agent 工具**（默认关，v1.50.1 重做）：开启后只会向酒馆注册 **1 个** 总入口 `stagent`，不再把 244 个工具塞进每次请求。关掉立刻不附着（`shouldRegister` 每次请求回调），历史版本留下的 `stagent_*` 注册和 `st-agent` 全局注入在启动时自动清理。不写卡时保持关闭——它确实会改变正常角色扮演的模型行为。
-- **写卡时读预设**（默认关，v1.51）：关=纯净隔离（`generateRaw`，只发显式提示，预设完全不参与）；开=借当前预设的破限与文风（`generate` 接管 `ordered_prompts`），但角色卡、人设、世界书、聊天记录全部屏蔽。等价工具 `gen.mode` / `gen.author`。
+- **聊天模型可调 Agent 工具**（默认关，v1.50.1 重做）：开启后只会向酒馆注册 **1 个** 总入口 `stagent`，不再把全部工具塞进每次请求。关掉立刻不附着（`shouldRegister` 每次请求回调），历史版本留下的 `stagent_*` 注册和 `st-agent` 全局注入在启动时自动清理。不写卡时保持关闭——它确实会改变正常角色扮演的模型行为。
 
 ### 批量操作块
 
@@ -125,7 +124,6 @@ index-tools.js      聊天内工具注册
 tools.js            ST 工具壳（32 个）+ tools-lib / set-a / set-b / set-c / bridge
 adv-tools.js        进阶工具壳（47 个）+ adv-lib-core / world / ext / aux + set-a / set-b / set-c
 adv-tools-v23.js    双端控制工具（12 个）：st.probe / th.api / th.call / script.* / chat.setMany / var.patch / world.export|import
-adv-tools-v24.js    写卡双模式工具（2 个）：gen.mode / gen.author
 adv-lib-genmode.js  预设隔离请求构造（preset 走 generate + overrides 清卡，isolated 走 generateRaw）
 adv-lib-compat*.js  版本探测、能力矩阵、通道选择（pure 版纯函数，可脱离酒馆测试）
 adv-lib-script*.js  脚本树归一与四作用域读写
@@ -155,6 +153,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.57.0** 精简为纯操控层：删除 MVU/EJS/前端模板/条目与脚本生成器/全部审计器/成套写卡/写卡双模式共 30 个工具、11 个专用库与 6 个测试文件；系统提示重写为操控协议，空态与设置项同步清理。保留 ST/JSR 全量 CRUD、`th.call` 直通、隔离层、预设读取、批量与回滚、Agent 运行时。工具 249→219（桥接 228），npm test 86 项全过。详见 [`docs/v1.57-pure-control.md`](docs/v1.57-pure-control.md)。
 - **v1.56.1** 预设读取复查：按 ST 1.19.1 `PromptManager` 真实口径修四处——启用状态改读 `prompt_order` 角色组（旧实现把互斥单选菜单全部注入）；位置识别补 `injection_position/depth/order`；`injection_trigger` 非 normal 的块跳过；渲染协议只跳过 ≤800 字纯格式短块，避免误杀长文风块。新增 `promptOrderGroup` / `activePresetPrompts`，`gen.author` 工具检测只扫启用块。npm test 127 项 126 pass / 1 skip。
 - **v1.56.0** 预设协议隔离：遇到 SoliUmbra「小猫之神」这类**协议型预设**（`SPresetSettings` JSON 配置、`<<<|catgodml|…>>>` 宏、`soliumbra_reply` / `reply` 工具、`<game>` / `<summary>` / `<options>` / `<think_nya>` 渲染标签），不再原样灌进 Agent 提示——配置块、工具协议块、渲染标签协议块一律跳过（语义块全保留，跳过数量与原因写进提示），catgodml 宏与注释宏清掉；系统提示明确「预设私有标签与工具在本会话不生效，只取文风」。`gen.author` 的 preset 模式识别工具型预设后，把酒馆里**别人已注册**的工具带进请求（`stagent*` 仍不注册），并从 `tool_calls` 的 `game_content` 取回正文、脱掉 `<game>` 壳、丢掉 `think_nya`；空正文诊断增加「只有工具调用」分支。这就是「预设一开，思考完就没正文」的根因修法。新增 `tests/preset-protocol.test.mjs` 10 项，npm test 121 项 120 pass / 1 skip。详见 [`docs/v1.56-preset-protocol.md`](docs/v1.56-preset-protocol.md)。
 - **v1.55.0** 完全隔离：新增 `quietMode`（默认开）——开启时本扩展不往聊天请求里加任何东西：不挂 ToolManager 工具、不留 `extensionPrompts` 注入，`inject.set` 需 `confirm:true`；启动即 `enforceQuiet()` 清掉全部 `stagent*` 注册与自己的注入槽。新增 `st.isolate`（scan / clean / deep+confirm / restore）逐通道盘点与清理，面板抽屉加「完全隔离」开关和「隔离自检」按钮。预设改动前自动留快照，可一键还原——`preset.promptAdd/promptEdit` 改的是当前预设，任何输入框发出的请求都会中招，这是最隐蔽的一条。工具 247→249，npm test 111 项 110 pass / 1 skip。详见 [`docs/v1.55-isolation.md`](docs/v1.55-isolation.md)。

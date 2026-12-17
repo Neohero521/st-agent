@@ -100,10 +100,6 @@ export function buildPanel() {
                 <div class="sta-group">
                     <div class="sta-group-title">写卡与上下文</div>
                     <label class="sta-field sta-switch">
-                        <span title="开：写卡/写正文时把生成交给酒馆当前预设（继承破限、文风、采样），但角色卡、人设、世界书、聊天记录全部屏蔽；关：只发显式提示，预设完全不参与。也可以让 Agent 用 gen.mode 切换。">写卡时读预设</span>
-                        <input class="sta-gen-preset" type="checkbox" />
-                    </label>
-                    <label class="sta-field sta-switch">
                         <span>读用户预设</span>
                         <input class="sta-use-preset" type="checkbox" />
                     </label>
@@ -206,7 +202,6 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const policy = root.querySelector('.sta-approval-policy');
     const streamMode = root.querySelector('.sta-stream-mode');
     const usePreset = root.querySelector('.sta-use-preset');
-    const genPreset = root.querySelector('.sta-gen-preset');
     const chatContext = root.querySelector('.sta-chat-context');
     const chatTurns = root.querySelector('.sta-chat-turns');
     const presetLimit = root.querySelector('.sta-preset-limit');
@@ -223,7 +218,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const newSess = root.querySelector('.sta-new-session');
     const sessCount = root.querySelector('.sta-sessions-count');
 
-    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, quietMode, usePreset, genPreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
+    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, quietMode, usePreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
 
     root.querySelector('.sta-fab').addEventListener('click', () => togglePanel(true));
     root.querySelector('.sta-close').addEventListener('click', () => togglePanel(false));
@@ -276,7 +271,6 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     policy.addEventListener('change', () => { settings.approval = policy.value; saveSettings(); });
     streamMode.addEventListener('change', () => { settings.streamMode = streamMode.value; saveSettings(); });
     usePreset.addEventListener('change', () => { settings.usePreset = usePreset.checked; saveSettings(); });
-    genPreset.addEventListener('change', () => { settings.genPresetMode = genPreset.checked ? 'preset' : 'isolated'; saveSettings(); });
     chatContext.addEventListener('change', () => { settings.chatContext = chatContext.checked; saveSettings(); });
     chatTurns.addEventListener('change', () => {
         settings.chatContextTurns = Math.min(40, Math.max(2, Number(chatTurns.value) || 8));

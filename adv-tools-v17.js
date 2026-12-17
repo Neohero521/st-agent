@@ -10,7 +10,7 @@
  */
 import { groupAll, groupInfo, groupCreate, groupEdit, groupDelete } from './v17-group.js';
 import { charBook, charBookExtract } from './v17-book.js';
-import { auditRun, extMaintain } from './v17-audit.js';
+import { extMaintain } from './v17-audit.js';
 
 /* ------------------------------ 导出 ------------------------------ */
 
@@ -56,12 +56,6 @@ export const TOOLS = [
         desc: '把角色卡内嵌世界书抽成一个独立世界书（用酒馆自己的 convertCharacterBook 转字段，不改原卡）。原名存在时默认拒绝，overwrite 才覆盖。',
         params: { avatar: '头像（不传=当前角色）', world_name: '新世界书名，默认 book.name 或「角色名 - 内嵌书」', overwrite: '同名时是否覆盖' },
         run: a => charBookExtract(a),
-    },
-    {
-        name: 'audit.run', kind: 'read',
-        desc: '一次导出酒馆体检报告：角色卡×聊天档数量与楼层、世界书条目量（含没写 key 的死条目）、群聊体积、最近聊天里最大的一档、正则条数，并给出可执行的清理建议。想回答「我的酒馆哪里在变胖」用这个。',
-        params: { chatSample: '最多采样多少档最近聊天，默认 200' },
-        run: a => auditRun(a),
     },
     {
         name: 'ext.maintain', kind: 'write',

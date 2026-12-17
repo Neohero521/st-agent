@@ -374,7 +374,7 @@ export const TOOLS = [
     },
     {
         name: 'img.index', kind: 'read',
-        desc: '读酒馆图片元数据索引：总图数、文件夹与各自归了几张、打了标签的有几张，并抽样列出路径。比 audit.run 更聚焦图库本身。',
+        desc: '读酒馆图片元数据索引：总图数、文件夹与各自归了几张、打了标签的有几张，并抽样列出路径。聚焦图库本身。',
         params: { prefix: '只统计某个路径前缀，如 backgrounds/', preview: '抽样几条，默认 15' },
         run: a => imgIndex(a),
     },

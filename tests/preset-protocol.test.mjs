@@ -11,13 +11,10 @@
  * 这里钉死四件事：
  *   1. 配置块 / 工具协议 / 渲染标签协议一律不进 Agent 提示；
  *   2. 语义块保留，且 catgodml 宏被清掉；
- *   3. gen.author 的 preset 模式遇到工具型预设会把工具带进请求，并从 tool_calls 参数取正文；
- *   4. think_nya 与 <game> 壳会被剥掉，正文仍是正文。
+ *   3. think_nya 与 <game> 等私有协议块不进入 Agent 上下文。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -91,96 +88,6 @@ test('collectPresetBlocks：跳过协议块并统计，正文里不再出现 sol
     assert.match(r.text, /电影运镜/);
 });
 
-/* ------------------------------ 生成层 ------------------------------ */
-
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'st-agent-preset-proto-'));
-const extDir = path.join(tmp, 'public/scripts/extensions/third-party/st-agent');
-fs.mkdirSync(extDir, { recursive: true });
-fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ type: 'module' }));
-fs.writeFileSync(path.join(tmp, 'public/scripts/extensions.js'), 'export function getContext() { return globalThis.__staCtx; }\n');
-for (const name of fs.readdirSync(repoRoot)) {
-    if (name.endsWith('.js')) fs.copyFileSync(path.join(repoRoot, name), path.join(extDir, name));
-}
-
-const replyTool = {
-    name: 'soliumbra_reply',
-    async shouldRegister() { return true; },
-    toFunctionOpenAI() {
-        return { type: 'function', function: { name: 'soliumbra_reply', description: 'reply', parameters: { type: 'object', properties: {} } } };
-    },
-};
-const ctx = {
-    extensionSettings: {},
-    saveSettingsDebounced() { },
-    preset_name: 'Meowssiah-2.1.9-3',
-    chatCompletionSettings: {
-        preset_settings_openai: 'Meowssiah-2.1.9-3',
-        prompts: [
-            { identifier: 'token', enabled: true, content: '小猫之神会使用reply工具回复<run_tool_replacement>' },
-            { identifier: 'style', enabled: true, content: '电影运镜。' },
-        ],
-    },
-    ToolManager: {
-        tools: [
-            replyTool,
-            { name: 'stagent_ops', async shouldRegister() { return true; }, toFunctionOpenAI() { return { type: 'function', function: { name: 'stagent_ops' } }; } },
-            { name: 'off_tool', async shouldRegister() { return false; }, toFunctionOpenAI() { return { type: 'function', function: { name: 'off_tool' } }; } },
-        ],
-    },
-};
-globalThis.__staCtx = ctx;
-
-const captured = [];
-let nextRaw = { content: '', reasoning: '喵……让我想想', tool_calls: [{ id: 'c1', function: { name: 'soliumbra_reply', arguments: JSON.stringify({ think_nya: '思考', game_content: '<game>正文第一段</game>' }) } }] };
-globalThis.TavernHelper = {
-    getTavernHelperVersion: () => '4.13.1',
-    getLoadedPresetName: () => 'Meowssiah-2.1.9-3',
-    getContext: () => ctx,
-    stopGenerationById() { },
-    async generate(config) { captured.push(config); return nextRaw; },
-    async generateRaw() { return '纯净正文'; },
-};
-
-const genmode = await import(path.join(extDir, 'adv-lib-genmode.js'));
-
-test('presetUsesTools 能从当前预设认出工具协议', () => {
-    assert.equal(genmode.presetUsesTools(), true);
-    ctx.chatCompletionSettings.prompts = [{ identifier: 'x', enabled: true, content: '普通提示词' }];
-    assert.equal(genmode.presetUsesTools(), false);
-    ctx.chatCompletionSettings.prompts = [
-        { identifier: 'token', enabled: true, content: '小猫之神会使用reply工具回复<run_tool_replacement>' },
-        { identifier: 'style', enabled: true, content: '电影运镜。' },
-    ];
-});
-
-test('collectRequestTools：带别人注册的工具，不带 stagent*，跳过 shouldRegister=false', async () => {
-    const tools = await genmode.collectRequestTools();
-    assert.deepEqual(tools.map(t => t.function.name), ['soliumbra_reply']);
-});
-
-test('工具型预设：tools 进请求，正文从 game_content 捞回并脱掉 <game> 壳', async () => {
-    const r = await genmode.authorGenerate({ mode: 'preset', system: '', input: '写一段开场', timeoutSec: 20 });
-    const cfg = captured.at(-1);
-    assert.equal(cfg.tools.length, 1);
-    assert.equal(cfg.tools[0].function.name, 'soliumbra_reply');
-    assert.equal(cfg.tool_choice, 'auto');
-    assert.equal(r.via, 'tool_call');
-    assert.equal(r.text, '正文第一段');
-    assert.equal(r.reasoningChars > 0, true);
-});
-
-test('正文只有 think_nya 时按思考处理，不当正文', async () => {
-    nextRaw = { content: '<think_nya>只有思考</think_nya>', reasoning: '', tool_calls: [] };
-    await assert.rejects(
-        () => genmode.authorGenerate({ mode: 'preset', input: '写', timeoutSec: 20 }),
-        /思考/,
-    );
-});
-
-test('stripPresetTags：未闭合 think_nya 后面的整段都丢，<game> 内层标签保留', () => {
-    assert.equal(genmode.stripPresetTags('开头<think_nya>没闭合的思考'), '开头');
-    assert.equal(genmode.stripPresetTags('<game>正文<summary>卡片</summary></game>'), '正文<summary>卡片</summary>');
-});
 /* ------------------------------ v1.56.1 运行时字段复查 ------------------------------ */
 
 test('prompt_order 才是启用状态：未选中的互斥菜单块不进提示，顺序按 order', () => {

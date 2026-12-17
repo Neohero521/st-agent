@@ -41,7 +41,6 @@ import { TOOLS as TOOLS_V20 } from './adv-tools-v20.js';
 import { TOOLS as TOOLS_V21 } from './adv-tools-v21.js';
 import { TOOLS as TOOLS_V22 } from './adv-tools-v22.js';
 import { TOOLS as TOOLS_V23 } from './adv-tools-v23.js';
-import { TOOLS as TOOLS_V24 } from './adv-tools-v24.js';
 import { TOOLS as TOOLS_V25 } from './adv-tools-v25.js';
 import { TOOLS as TOOLS_KIT } from './tools-kit.js';
 import { TOOLS as TOOLS_PLAN } from './tools-plan.js';
@@ -50,6 +49,6 @@ import { TOOLS as TOOLS_TEAM } from './tools-team.js';
 import { TOOLS as TOOLS_JOBS } from './tools-jobs.js';
 import { TOOLS as TOOLS_SEARCH } from './tools-search.js';
 
-for (const group of [TOOLS_V14, TOOLS_V15, TOOLS_V16, TOOLS_V17, TOOLS_V18, TOOLS_V19, TOOLS_V20, TOOLS_V21, TOOLS_V22, TOOLS_V23, TOOLS_V24, TOOLS_V25, TOOLS_KIT, TOOLS_PLAN, TOOLS_SUB, TOOLS_TEAM, TOOLS_JOBS, TOOLS_SEARCH]) {
+for (const group of [TOOLS_V14, TOOLS_V15, TOOLS_V16, TOOLS_V17, TOOLS_V18, TOOLS_V19, TOOLS_V20, TOOLS_V21, TOOLS_V22, TOOLS_V23, TOOLS_V25, TOOLS_KIT, TOOLS_PLAN, TOOLS_SUB, TOOLS_TEAM, TOOLS_JOBS, TOOLS_SEARCH]) {
     if (Array.isArray(group)) ADV_TOOLS.push(...group);
 }

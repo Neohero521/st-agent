@@ -7,7 +7,7 @@
  *   1. settings 快照（/api/settings/get-snapshots|make-snapshot|load-snapshot|restore-snapshot）
  *      —— Agent 要批量改设置之前，先打一张快照，改坏了能退回。
  *   2. data-maid（/api/data-maid/report|delete）—— 真正扫磁盘，找孤立文件：
- *      没有卡认领的聊天、没人用的缩略图、旧备份。audit.run 只做统计，这个是能落地的清理。
+ *      没有卡认领的聊天、没人用的缩略图、旧备份；这个是能落地的清理。
  *   3. chats 备份（/api/backups/chat/get|delete）—— 酒馆自己给聊天打的 .jsonl 备份。
  *
  * 附带向量库（/api/vector/*）与统计（/api/stats/*）：前者是记忆检索的底层，
@@ -60,7 +60,7 @@ export const TOOLS = [
     },
     {
         name: 'maid.report', kind: 'read',
-        desc: '扫磁盘找孤立文件（data-maid 报告）：没人认领的聊天、图片、附件、缩略图、旧备份、旧设置快照，按类给数量与体积，并返回本次专属 token。这是 audit.run 的落地版——它看的是真实磁盘。',
+        desc: '扫磁盘找孤立文件（data-maid 报告）：没人认领的聊天、图片、附件、缩略图、旧备份、旧设置快照，按类给数量与体积，并返回本次专属 token。它看的是真实磁盘。',
         params: { preview: '每类给几条样例，默认 5' },
         run: a => maidReport(a),
     },

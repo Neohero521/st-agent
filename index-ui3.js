@@ -319,7 +319,6 @@ export function syncSettingsUI() {
     if (currentView.policy) currentView.policy.value = settings.approval;
     if (currentView.streamMode) currentView.streamMode.value = settings.streamMode;
     if (currentView.usePreset) currentView.usePreset.checked = settings.usePreset !== false;
-    if (currentView.genPreset) currentView.genPreset.checked = settings.genPresetMode === 'preset';
     if (currentView.chatContext) currentView.chatContext.checked = settings.chatContext !== false;
     if (currentView.chatTurns) currentView.chatTurns.value = Number(settings.chatContextTurns) || 8;
     if (currentView.presetLimit) currentView.presetLimit.value = Number(settings.presetCharLimit) || 0;

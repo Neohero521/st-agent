@@ -70,7 +70,6 @@ export function loadSettings() {
     settings.presetCharLimit = clampNum(settings.presetCharLimit, 0, 200000, DEFAULT_SETTINGS.presetCharLimit);
     if (!['auto', 'write', 'all'].includes(settings.approval)) settings.approval = DEFAULT_SETTINGS.approval;
     if (!['auto', 'off'].includes(settings.streamMode)) settings.streamMode = DEFAULT_SETTINGS.streamMode;
-    if (!['preset', 'isolated'].includes(settings.genPresetMode)) settings.genPresetMode = DEFAULT_SETTINGS.genPresetMode;
     c.extensionSettings[MODULE] = settings;
 }
 

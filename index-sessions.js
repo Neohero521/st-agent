@@ -890,16 +890,16 @@ export function renderSessionLog(session) {
         empty.className = 'sta-empty';
         empty.innerHTML = `
             <div class="sta-empty-hero" aria-hidden="true"></div>
-            <div class="sta-empty-eyebrow">ST Agent · 写卡工作台</div>
-            <div class="sta-empty-title">把写卡交给它</div>
-            <div class="sta-empty-desc">写角色卡、体检世界书 / 正则 / MVU、预览状态栏。写操作先给方案，高危操作需你确认。</div>
+            <div class="sta-empty-eyebrow">ST Agent · 酒馆操控台</div>
+            <div class="sta-empty-title">用对话操控酒馆</div>
+            <div class="sta-empty-desc">角色卡、世界书、聊天楼层、预设、正则、酒馆助手脚本与变量，都可以直接读写和执行。高危操作先经你确认。</div>
             <div class="sta-empty-chips">
-                <button type="button" class="sta-empty-chip" data-prompt="体检当前角色卡：检查世界书条目、卡内正则、MVU 变量更新规则与状态栏，先只报告问题与修复建议，不要写入。">体检角色卡</button>
-                <button type="button" class="sta-empty-chip" data-prompt="按写卡器 3.1.63 口径检查当前卡的 MVU 六条固定正则、变量更新规则与状态栏模板，先给修复方案，确认后再写入。">对齐 MVU 规则</button>
-                <button type="button" class="sta-empty-chip" data-prompt="用 mvu.preview 预览当前角色卡状态栏的渲染效果，不写入任何内容。">预览状态栏</button>
+                <button type="button" class="sta-empty-chip" data-prompt="先探测当前酒馆与酒馆助手版本、可用通道和脚本总闸，给出能力与风险清单，不要写入。">环境自检</button>
+                <button type="button" class="sta-empty-chip" data-prompt="列出当前角色卡绑定的世界书、卡内正则和酒馆助手脚本，先只读汇总。">盘点当前卡</button>
+                <button type="button" class="sta-empty-chip" data-prompt="检查是否有全局正则、全局注入或全局世界书可能影响所有角色卡，只报告，不修改。">污染排查</button>
                 <button type="button" class="sta-empty-chip" data-prompt="检查 ST Agent 插件版本、已注册工具数量、会话存储与酒馆扩展加载路径，输出自检结论。">插件自检</button>
             </div>
-            <div class="sta-empty-foot">MVU · 酒馆助手 · 世界书 · 正则</div>`;
+            <div class="sta-empty-foot">SillyTavern · JS-Slash-Runner · 世界书 · 正则 · 脚本</div>`;
         view.log.appendChild(empty);
         empty.querySelectorAll('.sta-empty-chip').forEach(btn => {
             btn.addEventListener('click', () => {
