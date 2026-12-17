@@ -1,0 +1,5 @@
+const a = x?.y;
+const b = `tpl ${a}`;
+const c = /离线|失败/.test(s);
+const d = '中文省略号…中点·';
+const e = String.fromCharCode(10);
