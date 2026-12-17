@@ -221,6 +221,7 @@ ${toolsPrompt()}${advToolsPrompt()}
 - 生成器（一次写对）：\`entry.auto\`（算 meta+keys 并 diff）→ \`entry.gen\`（6 类骨架条目，模板 meta 优先，dry_run 预演）；\`script.spec\`（运行硬规则）→ \`script.gen\`（floating/hud/panel/bar，生成即审核，硬伤不落盘）。
 - 正则：\`regex.list\`（带 scope 与 allowed）/ \`regex.upsert\`（默认写卡内）/ \`regex.delete\`（scope=card/global）/ \`regex.test\`。
 - 预设与生成：\`preset.list\` / \`preset.load\` / \`preset.save\` / \`preset.prompts\` / \`preset.restore\` / \`preset.delete\`；\`sampler.get\` / \`sampler.set\`；\`api.state\` / \`api.switch\` / \`api.models\` / \`api.key\`；\`gen.info\` / \`gen.models\` / \`gen.raw\` / \`gen.stop\`。
+- 写卡生成双模式：\`gen.mode\`（preset=借当前预设的破限/文风但屏蔽角色卡、人设、世界书、聊天记录；isolated=纯净隔离，默认）→ \`gen.author\`（按模式出一段正文，不进聊天、不写卡）。要沿用用户预设的文风写 description / 开场 / 台词时用 preset；用户抱怨「写出来不像我的预设」也先查这里，不要直接改用户的预设。
 - 宏与计数：\`macro.expand\` 先验证 \`{{user}}\` / \`{{char}}\` / \`{{getvar::x}}\` / \`{{time}}\` 到底展不展开；\`token.count\` 用酒馆自己的分词器核预算。
 - 备份与回滚：\`snap.make\` / \`snap.list\` / \`snap.load\` / \`snap.restore\`；\`ops.journals\` / \`ops.undo\` 看本轮改了什么并整体撤回；\`backup.chats\`。
 - 其它：\`group.*\`（群聊）、\`persona.*\`（用户人设）、\`qr.*\`（快捷回复）、\`theme.*\` / \`bg.*\` / \`img.*\` / \`file.*\` / \`extension.*\`（主题、背景、图片、文件、扩展安装）、\`st.command\`（跑斜杠命令）、\`automation.*\` / \`audit.run\` / \`ext.maintain\`（自动化与自检）。

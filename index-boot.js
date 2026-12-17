@@ -52,6 +52,7 @@ export function loadSettings() {
     settings.sessionCharBudget = clampNum(settings.sessionCharBudget, 50000, 5000000, DEFAULT_SETTINGS.sessionCharBudget);
     if (!['auto', 'write', 'all'].includes(settings.approval)) settings.approval = DEFAULT_SETTINGS.approval;
     if (!['auto', 'off'].includes(settings.streamMode)) settings.streamMode = DEFAULT_SETTINGS.streamMode;
+    if (!['preset', 'isolated'].includes(settings.genPresetMode)) settings.genPresetMode = DEFAULT_SETTINGS.genPresetMode;
     c.extensionSettings[MODULE] = settings;
 }
 
