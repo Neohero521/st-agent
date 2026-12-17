@@ -16,6 +16,7 @@
 import { getContext } from '../../../extensions.js';
 import { charBy, scopedScripts, saveScoped, allowScoped } from './adv-lib-regex.js';
 import { fetchWithTimeout } from './adv-lib-net.js';
+import { getScript as getScriptLib, deleteScriptInScope } from './adv-lib-scripts.js';
 
 const c = () => getContext();
 
@@ -175,39 +176,32 @@ export const TOOLS = [
     {
         name: 'script.get',
         kind: 'read',
-        desc: '读「酒馆助手」里某个脚本的原文与结构（content / enabled / button / id），用来确认脚本真的写进去了。',
-        params: { name: '脚本名', scope: 'global / preset / character，默认 global' },
-        run: a => {
-            const h = needRunner();
-            const trees = treeOf(h, a.scope || 'global');
-            let found = null;
-            walkScripts(trees, t => { if (t?.name === a.name) found = t; return t; });
-            if (!found) throw new Error(`未找到脚本：${a.name || '未指定脚本名'}`);
-            return { ok: true, script: found, length: String(found.content || '').length };
+        desc: '读「酒馆助手」里某个脚本的原文与结构（content / enabled / button / id），用来确认脚本真的写进去了。scope 支持 global / preset / character / worldbook（世界书脚本存于 JSR 绑定条目）。',
+        params: {
+            name: '脚本名（也可传 id / path）',
+            id: 'string 可选，脚本 id（优先于 name）',
+            path: 'string 可选，文件夹路径，如 界面/状态栏',
+            scope: 'global / preset / character / worldbook，默认 global',
+            character: 'string 可选，头像或角色名（scope=character）',
+            preset: 'string 可选，预设名（scope=preset，默认当前）',
+            worldbook: 'string 必填（scope=worldbook）',
         },
+        run: a => getScriptLib({ scope: a.scope || 'global', character: a.character, preset: a.preset, worldbook: a.worldbook, id: a.id, name: a.name, path: a.path }),
     },
     {
         name: 'script.delete',
         kind: 'write',
-        desc: '从「酒馆助手」删除脚本（支持文件夹内的脚本；scope 同 script.get）。',
-        params: { name: '脚本名', scope: 'global / preset / character，默认 global' },
-        run: a => {
-            const h = needRunner();
-            const scope = a.scope || 'global';
-            const trees = treeOf(h, scope);
-            let removed = false;
-            const next = trees
-                .filter(t => {
-                    if (t?.type !== 'folder' && t?.name === a.name) { removed = true; return false; }
-                    return true;
-                })
-                .map(t => t?.type === 'folder'
-                    ? { ...t, scripts: (t.scripts || []).filter(s => { if (s?.name === a.name) { removed = true; return false; } return true; }) }
-                    : t);
-            if (!removed) throw new Error(`未找到脚本：${a.name || '未指定脚本名'}`);
-            pushTree(h, next, scope);
-            return { ok: true, name: a.name, scope };
+        desc: '从「酒馆助手」删除脚本（支持文件夹内脚本、四个作用域；scope=worldbook 时会安全地重写绑定条目）。删完会把作用域总闸保持开启状态。',
+        params: {
+            name: '脚本名（也可传 id / path）',
+            id: 'string 可选，脚本 id（优先于 name）',
+            path: 'string 可选，文件夹路径',
+            scope: 'global / preset / character / worldbook，默认 global',
+            character: 'string 可选，头像或角色名',
+            preset: 'string 可选，预设名',
+            worldbook: 'string 必填（scope=worldbook）',
         },
+        run: a => deleteScriptInScope({ scope: a.scope || 'global', character: a.character, preset: a.preset, worldbook: a.worldbook, id: a.id, name: a.name, path: a.path }),
     },
     {
         name: 'regex.delete',

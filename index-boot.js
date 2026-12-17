@@ -8,7 +8,7 @@ import { runAgent } from './index-agent.js';
 import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
-import { registerChatTools } from './index-tools.js';
+import { registerChatTools, syncChatTools } from './index-tools.js';
 
 export function ctx() { return getContext(); }
 
@@ -29,6 +29,16 @@ export function loadSettings() {
     if ((Number(raw.schemaVersion) || 0) < 3) {
         if (Number(settings.maxTokens) === 4096) settings.maxTokens = DEFAULT_SETTINGS.maxTokens;
         settings.schemaVersion = 3;
+        c.extensionSettings[MODULE] = settings;
+        c.saveSettingsDebounced?.();
+    }
+    // v1.50.1：老版本把 244 个工具注册进 ToolManager，用户一旦勾过就会一直污染正常聊天请求。
+    // 升级时强制关掉一次（schemaVersion 4），之后用户想开再自己开。
+    if ((Number(raw.schemaVersion) || 0) < 4) {
+        settings.registerChatTools = false;
+        settings.schemaVersion = 4;
+        // 顺手清掉旧版已经写进 ToolManager 的 244 个注册（syncChatTools 在关闭态只做清理）
+        try { syncChatTools(); } catch { /* 清不动不影响启动 */ }
         c.extensionSettings[MODULE] = settings;
         c.saveSettingsDebounced?.();
     }

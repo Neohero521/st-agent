@@ -1,6 +1,7 @@
 import { c, api, apiGet, apiForm, bridge, pickCharacter, characterSummary, getSettingByPath, refreshCharacters } from './tools-lib.js';
 import { INSTALL_TIMEOUT_MS } from './adv-lib-net.js';
 import { charBy, scopedScripts, upsertScoped, allRegexes, scopedAllowed } from './adv-lib-regex.js';
+import { thApi, thSoft } from './adv-lib-compat.js';
 
 /**
  * 正则 placement 必须是数字：ST 正则编辑器保存时把勾选框 parseInt 成数字数组，
@@ -65,8 +66,18 @@ export const ST_TOOLS_C = [
         desc: '保存/覆盖一个预设（apiId: openai / textgeneration / instruct / context / reasoning）。',
         params: { name: 'string 预设名', apiId: 'string 类型', preset: 'object 预设内容' },
         run: async a => {
-            await api('/api/presets/save', { name: a.name, apiId: a.apiId || 'openai', preset: a.preset });
-            return { ok: true, name: a.name };
+            const apiId = a.apiId || 'openai';
+            // 优先酒馆助手：它会同时更新文件与内存里的预设列表，UI 立刻可见；
+            // 只走 REST 的话预设列表是缓存的，用户要刷新页面才看得到，中途再保存还会把新内容盖回去。
+            if (apiId === 'openai') {
+                const ok = await thSoft('createOrReplacePreset', [a.name, a.preset]);
+                if (ok !== null) return { ok: true, name: a.name, channel: 'tavern_helper' };
+            }
+            await api('/api/presets/save', { name: a.name, apiId, preset: a.preset });
+            try {
+                c().getPresetManager?.(apiId)?.updateList?.(a.name, a.preset);
+            } catch { /* ignore */ }
+            return { ok: true, name: a.name, channel: 'rest' };
         },
     },
     {
@@ -75,8 +86,14 @@ export const ST_TOOLS_C = [
         desc: '删除一个预设。需确认。',
         params: { name: 'string 预设名', apiId: 'string' },
         run: async a => {
-            await api('/api/presets/delete', { name: a.name, apiId: a.apiId || 'openai' });
-            return { ok: true, deleted: a.name };
+            const apiId = a.apiId || 'openai';
+            if (apiId === 'openai') {
+                const ok = await thSoft('deletePreset', [a.name]);
+                if (ok !== null) return { ok: true, deleted: a.name, channel: 'tavern_helper' };
+            }
+            await api('/api/presets/delete', { name: a.name, apiId });
+            try { await c().getPresetManager?.(apiId)?.getPresetList?.(); } catch { /* ignore */ }
+            return { ok: true, deleted: a.name, channel: 'rest' };
         },
     },
     {

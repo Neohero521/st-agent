@@ -13,7 +13,7 @@ import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft, paintPlanChip, paintSubChip } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, askPlanReview, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { setSubSink, listSubs } from './index-sub.js';
-import { registerChatTools } from './index-tools.js';
+import { registerChatTools, clearStaleInjectPrompts, syncChatTools, purgeChatTools, chatToolState } from './index-tools.js';
 import { initSessions, flushSessions, getActiveSession, getSession, createSession, installSessionPersistence } from './index-sessions.js';
 import { toolByName, toolsPrompt, activeTools } from './tools.js';
 import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
@@ -78,6 +78,8 @@ export function initialize() {
         open: () => togglePanel(true),
         close: () => togglePanel(false),
         riskOf,
+        // 聊天内工具：默认不注册；state 看当前有没有附着到聊天请求、purge 一键清掉
+        chatTools: { state: () => chatToolState(), sync: () => syncChatTools(), purge: () => purgeChatTools() },
         streamChat: (list, handlers) => streamChatCompletion(list, handlers),
         askPlan,
         askApprovalBatch,
@@ -86,6 +88,12 @@ export function initialize() {
             create: title => createSession(title),
         },
     };
+    // 先清掉可能残留的聊天内工具注册与全局注入：旧版本会把 244 个工具注册进 ST 的
+    // ToolManager，只要预设勾了「函数调用」，正常角色卡聊天每一轮都会带着这些工具定义。
+    try {
+        registerChatTools();
+        clearStaleInjectPrompts();
+    } catch { /* 清不动不影响面板 */ }
     if (!settings.enabled) return;
     if (document.querySelector('.sta-root')) return; // 幂等：避免重复加载时叠加面板
     buildPanel();
