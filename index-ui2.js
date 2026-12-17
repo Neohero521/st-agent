@@ -133,6 +133,8 @@ export function addLog(type, text, meta = '', state = '', level = 0) {
         },
     };
     if (meta) body.textContent = `${text}  ${meta}`;
+    // 第一条运行时日志出现时，移除空会话引导卡（回放走 renderSessionLog 重建，不经过这里）
+    currentView.log?.querySelector('.sta-empty')?.remove();
     currentView.log.appendChild(entry);
     stickToBottom();
     return api;

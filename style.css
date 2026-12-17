@@ -15,8 +15,14 @@
 .sta-root {
     position: fixed;
     inset: 0;
+    /* v1.48：显式宽高，避免个别移动/横屏 webview 下 inset 纵向拉伸塌缩（height:0） */
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
     pointer-events: none;
-    z-index: 9000;
+    /* v1.48：抬到第三方悬浮球（如角色生成器 z=100004）之上，避免移动端全屏面板被遮挡；
+       空白区 pointer-events:none 穿透，只有面板/悬浮球拦截点击。 */
+    z-index: 1000000;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
@@ -949,4 +955,398 @@ body.sta-lock { overflow: hidden; }
 .sta-sub-chip[hidden],
 .sta-stop[hidden] {
     display: none !important;
+}
+
+/* ═══════════ v1.48 设计刷新：豆包风 · 移动优先 · 暗金质感 ═══════════
+   原则：只追加覆盖层，不删旧规则；用 .sta-root 提升特异性，避免 !important 泛滥。
+   参考写卡器 3.1.63 手机豆包风：胶囊 composer、消息气泡、安全区、visualViewport 键盘避让、
+   圆形发送键、按压反馈、reduced-motion 降级。 */
+:root {
+    --sta-bubble-user: linear-gradient(135deg, #e6c987 0%, #c9a24e 100%);
+    --sta-bubble-agent: rgba(255, 255, 255, 0.055);
+    --sta-radius-lg: 18px;
+    --sta-radius-md: 14px;
+    --sta-radius-sm: 10px;
+    --sta-shadow-panel: -24px 0 70px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(216, 178, 106, 0.10);
+    --sta-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- 面板骨架：PC 右侧抽屉更精致 ---------- */
+.sta-root .sta-panel {
+    width: min(440px, 100vw);
+    border-left: 1px solid var(--sta-line);
+    box-shadow: var(--sta-shadow-panel);
+}
+.sta-root .sta-header {
+    position: relative;
+    z-index: 2;
+    padding: 13px 14px 12px 16px;
+    background: linear-gradient(180deg, rgba(15, 18, 24, 0.97), rgba(15, 18, 24, 0.84));
+    backdrop-filter: blur(16px) saturate(1.2);
+    -webkit-backdrop-filter: blur(16px) saturate(1.2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.sta-root .sta-logo {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 4px 14px rgba(216, 178, 106, 0.18);
+}
+.sta-root .sta-icon-btn {
+    transition: background 0.18s var(--sta-ease), color 0.18s var(--sta-ease), transform 0.12s var(--sta-ease);
+}
+.sta-root .sta-icon-btn:active { transform: scale(0.92); }
+
+/* 悬浮球：呼吸光点 + 更柔阴影 */
+.sta-root .sta-fab {
+    padding: 13px 20px 13px 15px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #242a3a, #12151d);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(216, 178, 106, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.sta-root .sta-fab-dot { animation: sta-fab-breathe 2.6s ease-in-out infinite; }
+@keyframes sta-fab-breathe {
+    0%, 100% { box-shadow: 0 0 8px rgba(216, 178, 106, 0.75); }
+    50% { box-shadow: 0 0 16px rgba(243, 217, 163, 1); }
+}
+
+/* ---------- 消息流：气泡化 ---------- */
+.sta-root .sta-log {
+    gap: 12px;
+    padding: 18px 14px 12px;
+    background:
+        radial-gradient(120% 60% at 100% 0%, rgba(216, 178, 106, 0.05), transparent 60%),
+        transparent;
+}
+.sta-root .sta-log-item {
+    max-width: 88%;
+    padding: 10px 13px;
+    border-radius: var(--sta-radius-lg);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--sta-bubble-agent);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.18);
+    animation: sta-bubble-in 0.32s var(--sta-ease) both;
+    word-break: break-word;
+}
+@keyframes sta-bubble-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sta-root .sta-log-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
+}
+.sta-root .sta-log-body { font-size: 13px; line-height: 1.68; }
+
+/* 用户：右对齐金色气泡 */
+.sta-root .sta-log-item.sta-user {
+    align-self: flex-end;
+    max-width: 86%;
+    background: var(--sta-bubble-user);
+    border-color: rgba(255, 235, 190, 0.55);
+    border-bottom-right-radius: 6px;
+    color: #2a2110;
+    box-shadow: 0 6px 18px rgba(201, 162, 78, 0.22);
+}
+.sta-root .sta-log-item.sta-user .sta-log-head { color: #5a4310; }
+.sta-root .sta-log-item.sta-user .sta-log-body { color: #2a2110; }
+
+/* Agent 最终回复：左对齐金边气泡 */
+.sta-root .sta-log-item.sta-final {
+    align-self: flex-start;
+    max-width: 92%;
+    background: linear-gradient(160deg, rgba(216, 178, 106, 0.16), rgba(255, 255, 255, 0.04));
+    border-color: rgba(216, 178, 106, 0.42);
+    border-bottom-left-radius: 6px;
+}
+/* 工具 / 计划 / 异常：宽卡片，保证 pre 与计划列表可读 */
+.sta-root .sta-log-item.sta-tool,
+.sta-root .sta-log-item.sta-plan,
+.sta-root .sta-log-item.sta-error,
+.sta-root .sta-log-item.sta-ops-summary { max-width: 96%; }
+.sta-root .sta-log-item.sta-tool { border-left: 2px solid rgba(127, 209, 168, 0.55); }
+.sta-root .sta-log-item.sta-tool-fail { border-left-color: rgba(224, 138, 138, 0.7); }
+.sta-root .sta-log-item.sta-error { border-color: rgba(224, 138, 138, 0.45); }
+
+/* 流式草稿：透明气泡 + 思考折叠 */
+.sta-root .sta-log-item.sta-stream {
+    background: rgba(255, 255, 255, 0.03);
+    border-style: dashed;
+}
+.sta-root .sta-caret {
+    display: inline-block;
+    width: 7px;
+    height: 15px;
+    margin-left: 2px;
+    vertical-align: -2px;
+    border-radius: 2px;
+    background: var(--sta-gold);
+    animation: sta-blink 0.9s steps(2, start) infinite;
+}
+
+/* ---------- composer：胶囊容器 + 圆形发送键 ---------- */
+.sta-root .sta-composer {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 0 12px 12px;
+    padding: 7px 8px 7px 15px;
+    border-radius: 24px;
+    background: rgba(20, 23, 30, 0.88);
+    border: 1px solid rgba(216, 178, 106, 0.22);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: border-color 0.2s var(--sta-ease), box-shadow 0.2s var(--sta-ease);
+}
+.sta-root .sta-composer:focus-within {
+    border-color: rgba(216, 178, 106, 0.55);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42), 0 0 0 3px rgba(216, 178, 106, 0.12);
+}
+.sta-root .sta-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    padding: 7px 4px;
+    font-size: 14px;
+    line-height: 1.55;
+    max-height: 140px;
+    box-shadow: none;
+}
+.sta-root .sta-input:focus { box-shadow: none; border: none; }
+.sta-root .sta-composer-actions {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+.sta-root .sta-composer .sta-btn {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: transform 0.12s var(--sta-ease), filter 0.18s var(--sta-ease), background 0.18s;
+}
+.sta-root .sta-composer .sta-btn:active { transform: scale(0.94); }
+.sta-root .sta-composer .sta-btn.primary {
+    background: linear-gradient(135deg, var(--sta-gold-2), var(--sta-gold));
+    color: #241c0c;
+    border-color: transparent;
+    box-shadow: 0 6px 18px rgba(216, 178, 106, 0.32);
+}
+.sta-root .sta-composer .sta-btn.primary:hover { filter: brightness(1.06); }
+
+/* ---------- 抽屉 / 会话 / 批准卡：移动端全屏 ---------- */
+.sta-root .sta-drawer,
+.sta-root .sta-sessions {
+    z-index: 3;
+}
+.sta-root .sta-approval {
+    border-radius: var(--sta-radius-md);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- 焦点可访问性 ---------- */
+.sta-root button:focus-visible,
+.sta-root textarea:focus-visible,
+.sta-root select:focus-visible,
+.sta-root input:focus-visible {
+    outline: 2px solid rgba(216, 178, 106, 0.75);
+    outline-offset: 2px;
+}
+
+/* ---------- 移动端：全屏 + 安全区 + visualViewport 键盘避让 ---------- */
+@media (max-width: 720px), (pointer: coarse) {
+    .sta-root { z-index: 1000000; }
+    .sta-root .sta-fab { display: none; }
+    .sta-root .sta-panel {
+        width: 100vw;
+        height: var(--sta-vh, 100dvh);
+        max-height: var(--sta-vh, 100dvh);
+        border-left: none;
+        border-radius: 0;
+        box-shadow: none;
+        /* 移动全屏：近不透明底，避免 ST 聊天残影透过毛玻璃干扰阅读 */
+        background: rgba(13, 15, 20, 0.985);
+    }
+    .sta-root .sta-header {
+        padding-top: calc(12px + env(safe-area-inset-top, 0px));
+        padding-left: calc(14px + env(safe-area-inset-left, 0px));
+        padding-right: calc(14px + env(safe-area-inset-right, 0px));
+    }
+    .sta-root .sta-log { padding: 14px 10px 10px; }
+    .sta-root .sta-log-item { max-width: 92%; }
+    .sta-root .sta-log-item.sta-tool,
+    .sta-root .sta-log-item.sta-plan,
+    .sta-root .sta-log-item.sta-error,
+    .sta-root .sta-log-item.sta-ops-summary { max-width: 98%; }
+    .sta-root .sta-composer {
+        margin: 0 10px calc(10px + env(safe-area-inset-bottom, 0px));
+        padding-left: 13px;
+    }
+    .sta-root .sta-drawer,
+    .sta-root .sta-sessions {
+        position: absolute;
+        inset: 0;
+        border-radius: 0;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .sta-root .sta-approval {
+        left: 10px;
+        right: 10px;
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* ---------- 横屏 / 矮高度：压缩纵向占用 ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+    .sta-root .sta-header { padding-top: 8px; padding-bottom: 8px; }
+    .sta-root .sta-logo { width: 28px; height: 28px; border-radius: 9px; }
+    .sta-root .sta-log { padding: 8px 12px; gap: 8px; }
+    .sta-root .sta-log-item { padding: 7px 11px; }
+    .sta-root .sta-composer { margin-bottom: 8px; padding-top: 5px; padding-bottom: 5px; }
+    .sta-root .sta-input { max-height: 72px; }
+    .sta-root .sta-composer .sta-btn { height: 34px; min-width: 34px; }
+}
+
+/* ---------- 减少动效偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .sta-root *,
+    .sta-root *::before,
+    .sta-root *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ═══════════ v1.49 设计精修：空态引导 · 面板层级 · 触控与滚动 ═══════════
+   只追加覆盖层，沿用 .sta-root 提升特异性，不改动旧规则。 */
+
+/* PC 抽屉：近不透明渐变 + 毛玻璃，杜绝 ST 背景图透入干扰阅读 */
+.sta-root .sta-panel {
+    background: linear-gradient(180deg, rgba(19, 22, 30, 0.985) 0%, rgba(13, 15, 20, 0.985) 100%);
+    backdrop-filter: blur(18px) saturate(1.15);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+}
+
+/* 窄屏 PC / 平板：抽屉略收窄，避免占满小宽度 */
+@media (max-width: 1100px) and (min-width: 721px) {
+    .sta-root .sta-panel { width: min(400px, 92vw); }
+}
+
+/* 日志区 Firefox 细滚动条（WebKit 已在旧规则） */
+.sta-root .sta-log {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(216, 178, 106, 0.32) transparent;
+}
+
+/* ---------- 空会话引导：首屏不再是死黑一片 ---------- */
+.sta-root .sta-empty {
+    margin: auto 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    padding: 28px 20px;
+    text-align: center;
+    animation: sta-bubble-in 0.42s var(--sta-ease) both;
+}
+.sta-root .sta-empty-ico {
+    width: 60px;
+    height: 60px;
+    border-radius: 19px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #241c0c;
+    background: linear-gradient(135deg, var(--sta-gold-2) 0%, var(--sta-gold) 100%);
+    box-shadow: 0 12px 30px rgba(216, 178, 106, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.sta-root .sta-empty-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--sta-gold-2);
+}
+.sta-root .sta-empty-desc {
+    max-width: 320px;
+    font-size: 12px;
+    line-height: 1.78;
+    color: var(--sta-muted);
+}
+.sta-root .sta-empty-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+    max-width: 340px;
+    margin-top: 4px;
+}
+.sta-root .sta-empty-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(216, 178, 106, 0.28);
+    background: rgba(216, 178, 106, 0.07);
+    color: #e7dcc2;
+    font-family: inherit;
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.16s var(--sta-ease), border-color 0.18s var(--sta-ease),
+                background 0.18s var(--sta-ease), color 0.18s var(--sta-ease), box-shadow 0.18s var(--sta-ease);
+}
+.sta-root .sta-empty-chip::before {
+    content: '';
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--sta-gold);
+    opacity: 0.75;
+    flex: 0 0 auto;
+}
+.sta-root .sta-empty-chip:hover {
+    border-color: rgba(216, 178, 106, 0.62);
+    background: rgba(216, 178, 106, 0.15);
+    color: var(--sta-gold-2);
+    transform: translateY(-1px);
+    box-shadow: 0 7px 18px rgba(216, 178, 106, 0.16);
+}
+.sta-root .sta-empty-chip:active { transform: translateY(0) scale(0.97); }
+
+/* 触屏 / 移动端：chips 加大触控热区，说明铺满 */
+@media (max-width: 720px), (pointer: coarse) {
+    .sta-root .sta-empty { padding: 20px 16px; gap: 12px; }
+    .sta-root .sta-empty-ico { width: 56px; height: 56px; border-radius: 17px; }
+    .sta-root .sta-empty-desc { max-width: 100%; font-size: 12.5px; }
+    .sta-root .sta-empty-chip { padding: 11px 10px; font-size: 13px; min-height: 42px; }
+}
+
+/* 横屏矮高度：空态压缩，避免首屏溢出 */
+@media (max-height: 520px) and (orientation: landscape) {
+    .sta-root .sta-empty { gap: 9px; padding: 12px 16px; }
+    .sta-root .sta-empty-ico { width: 44px; height: 44px; border-radius: 14px; font-size: 17px; }
+    .sta-root .sta-empty-desc { display: none; }
 }

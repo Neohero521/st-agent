@@ -198,7 +198,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 160) + 'px';
     });
-    input.addEventListener('focus', () => root.classList.add('sta-mobile-focus'));
+    // v1.49：移除无 CSS 对应、且 PC 聚焦也误加的 sta-mobile-focus 死 class；键盘避让由 visualViewport --sta-vh 承担
 
     profileSel.addEventListener('change', () => { settings.profileId = profileSel.value; saveSettings(); });
     maxSteps.addEventListener('change', () => { settings.maxSteps = Math.max(1, Number(maxSteps.value) || 20); saveSettings(); });
@@ -332,6 +332,17 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
 
     // 版本徽标 + 自检：手机端「到底装的是哪一版、记录到底写进去没有」必须一眼可查，
     // 不然只能靠猜——这也是上一轮"改了但手机上没变化"说不清的地方。
+    /* v1.48 移动端键盘避让：visualViewport 高度写入 --sta-vh，面板高度跟随可视区，避免软键盘挡住 composer */
+    try {
+        const vv = window.visualViewport;
+        if (vv) {
+            const applyVh = () => { if (vv.height > 100) root.style.setProperty('--sta-vh', vv.height + 'px'); };
+            applyVh();
+            vv.addEventListener('resize', applyVh);
+            vv.addEventListener('scroll', applyVh);
+        }
+    } catch { /* 旧浏览器回退 CSS 里的 100dvh */ }
+
     showVersion();
     const scBtn = root.querySelector('.sta-selfcheck-btn');
     const scOut = root.querySelector('.sta-selfcheck-out');
