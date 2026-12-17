@@ -2,7 +2,7 @@
 
 在 SillyTavern **内部**运行的自主 Agent。它不是外挂脚本，也不跑在服务端：它直接躺在扩展目录里，用酒馆自己的 API、自己的数据、自己的扩展接口，把「一句话任务」拆成多轮工具调用，改完你卡里的东西还能回滚。
 
-> 当前版本 **v1.52.0**（双端控制层 + 聊天内工具零污染 + 写卡双模式 + 设计整修）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
+> 当前版本 **v1.53.0**（双端控制层 + 聊天内工具零污染 + 写卡双模式 + 设计整修 + 预设读取补全）。纯扩展安装，不改服务端；磁盘读写与 shell 需可选插件 `st-agent-bridge`。
 >
 > v1.50 的目标是把「能操控 SillyTavern 1.19.x 与酒馆助手（JS-Slash-Runner）4.13.x」从口号变成可验证的事实：先探测两端版本与逐函数能力缺口，再按域选通道（TH → 原生 → REST → DOM），脚本四作用域与四个总闸、世界书绑定条目、楼层与变量写入全部有明确归属。细节见 [`docs/v1.50-dual-control.md`](docs/v1.50-dual-control.md)。
 
@@ -10,7 +10,7 @@
 
 ## 能干什么
 
-工具总数 **246 个**（未装桥接 246 / 装桥接 255）。按域分组：
+工具总数 **247 个**（未装桥接 247 / 装桥接 256）。按域分组：
 
 | 域 | 典型工具 | 说明 |
 |---|---|---|
@@ -20,7 +20,7 @@
 | MVU 变量 | `var.get` `var.set` `var.delete` `lb.*` | 读写 `stat_data`，兼容楼层变量与全局变量 |
 | 注入 | `inject.set` `inject.clear` `inject.list` | 世界书条目注入位置的绑定与清理 |
 | 正则 | `regex.*` | 走官方落盘端点 `regex`，改完立即生效 |
-| 预设 / 人格 | `preset.*` `persona.*` | 读取与写入，支持列表枚举 |
+| 预设 / 人格 | `preset.*` `persona.*` | 逐条读默认正文全文 + 完整采样设置；`preset.get` 给整份快照（含原始 JSON），写入支持列表枚举 |
 | 酒馆助手脚本 | `script.*` `st.probe` `th.api` `th.call` | 四作用域（global / character / preset / worldbook）读写，自动开总闸；`st.probe` 给出版本与通道体检 |
 | 世界书绑定数据 | `world.export` `world.import` | 绑定条目（uid 1000001）默认隐藏、受保护，导入导出不冲掉 |
 | STscript | `st.command` | 直接调用原生斜杠命令（`/char-update` 等） |
@@ -155,6 +155,7 @@ STAgent.riskOf({name:'char.delete'}) // 3
 
 ## 版本要点
 
+- **v1.53** 预设读取补全：`preset.prompts` 默认回正文全文（旧版默认只给前 80 字）、`settings` 全量；新增 `preset.get` 整份快照（`raw=true` 附酒馆原始 JSON）；系统提示的「读用户预设」不再按 `system_prompt` 过滤——预设里写成「插入到聊天中（in_chat）」的破限 / nudge / 作者注以前被整段丢掉，现在全部收下并按位置排序标注，总量由新设置项 `presetCharLimit`（默认 12000）控制。详见 [`docs/v1.53-preset-read.md`](docs/v1.53-preset-read.md)。
 - **v1.52** 视觉整修：一套设计系统（`--sta-gold-*` / `--sta-r-*` / `--sta-shadow-*` / 等宽数字）统一面板、气泡、抽屉与空态；新增品牌字标与星盘主视觉两件资产（CSS 背景引用，`assets/`）；空态改三段式、抽屉分五组、开关改纯 CSS 胶囊、工具行改等宽名 + 状态色左轨。详见 [`docs/v1.52-design.md`](docs/v1.52-design.md)。
 - **v1.51** 写卡双模式（预设读取开关）：`gen.mode` 切 `preset` / `isolated`，`gen.author` 按模式出一段正文。`preset` 让当前启用的 Chat Completion 预设接管 `ordered_prompts`（继承破限 / 文风 / 采样），同时把角色卡描述·性格·场景·对话示例、用户人设、世界书前后段、聊天记录全部 overrides 置空；`isolated` 走 `generateRaw` 只发显式提示。两条路都 `should_silence:true`，不进聊天。面板加「写卡时读预设」开关（默认关），设置项 `genPresetMode`。详见 [`docs/v1.51-gen-mode.md`](docs/v1.51-gen-mode.md)。
 - **v1.50.1** 修「装了扩展以后正常聊天不对劲」：旧版把 244 个工具逐个注册进 ST 的 `ToolManager`，而 ST 会把每个注册的工具定义塞进**每一次** chat completion 请求（`registerFunctionToolsOpenAI → data.tools`），预设一勾「函数调用」，正常角色卡聊天每轮都背着几百 KB 中文工具说明——token 暴涨、模型输出工具调用而不是正文。现在只注册 1 个总入口 `stagent`（`{tool,args}`），默认关，`shouldRegister` 动态跟随开关，启动时清理历史 `stagent_*` 注册与 `st-agent` 全局注入，`settings.enabled=false` 时一个都不挂。可用 `STAgent.chatTools.state() / purge()` 核对。

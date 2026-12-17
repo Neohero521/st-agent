@@ -115,6 +115,11 @@ export function buildPanel() {
                         <input class="sta-chat-turns" type="number" min="2" max="40" step="1" />
                         <span class="sta-field-tip">发送任务时，把酒馆里正在进行的对话（最近这么多楼）一起交给 Agent，它才知道现在聊到哪，不用你把前情再说一遍。</span>
                     </label>
+                    <label class="sta-field">
+                        <span>预设上限字数</span>
+                        <input class="sta-preset-limit" type="number" min="1000" max="60000" step="1000" />
+                        <span class="sta-field-tip">「读用户预设」时，把预设里所有提示词（含插入到聊天中的破限、nudge、作者注）拼进系统提示，总量按这个字数截断。默认 12000；设很大要注意上下文预算，读全文可以用 preset.get。</span>
+                    </label>
                 </div>
 
                 <div class="sta-group">
@@ -194,6 +199,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const genPreset = root.querySelector('.sta-gen-preset');
     const chatContext = root.querySelector('.sta-chat-context');
     const chatTurns = root.querySelector('.sta-chat-turns');
+    const presetLimit = root.querySelector('.sta-preset-limit');
     const planMode = root.querySelector('.sta-plan-mode');
     const batchConfirm = root.querySelector('.sta-batch-confirm');
     const regTools = root.querySelector('.sta-register-tools');
@@ -204,7 +210,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const newSess = root.querySelector('.sta-new-session');
     const sessCount = root.querySelector('.sta-sessions-count');
 
-    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, usePreset, genPreset, chatContext, chatTurns, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
+    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, usePreset, genPreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
 
     root.querySelector('.sta-fab').addEventListener('click', () => togglePanel(true));
     root.querySelector('.sta-close').addEventListener('click', () => togglePanel(false));
@@ -261,6 +267,11 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     chatContext.addEventListener('change', () => { settings.chatContext = chatContext.checked; saveSettings(); });
     chatTurns.addEventListener('change', () => {
         settings.chatContextTurns = Math.min(40, Math.max(2, Number(chatTurns.value) || 8));
+        saveSettings();
+        syncSettingsUI();
+    });
+    presetLimit.addEventListener('change', () => {
+        settings.presetCharLimit = Math.min(60000, Math.max(1000, Number(presetLimit.value) || 12000));
         saveSettings();
         syncSettingsUI();
     });

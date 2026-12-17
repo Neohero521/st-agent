@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
     genPresetMode: 'isolated', // 写卡生成默认模式：isolated=纯净隔离 | preset=借预设文风但屏蔽卡与人设（gen.mode / gen.author）
     chatContext: true,    // 发送任务时把酒馆当前聊天的最近几楼一起带上（Agent 才知道"现在聊到哪"）
     chatContextTurns: 8,  // 带最近几条聊天消息
+    presetCharLimit: 12000,  // 「读用户预设」塞进系统提示的总字数上限（v1.53）
     streamMode: 'auto',   // auto | off：chat completion 后端逐字流式
     sessionLimit: 20,     // 最多保留多少个会话（超出按最后使用时间淘汰）
     sessionCharBudget: 1200000, // 会话总字符预算，超出后先压缩最旧会话

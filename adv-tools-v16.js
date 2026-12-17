@@ -9,6 +9,7 @@
  * 没装酒馆助手时这些工具仍会出现在列表里，但调用会明确报「请先安装酒馆助手」，不会静默失效。
  */
 import { getContext } from '../../../extensions.js';
+import { promptBrief, presetView, presetSnapshot } from './adv-lib-preset-pure.js';
 
 const c = () => getContext();
 
@@ -22,20 +23,6 @@ function th() {
 
 function thHas(name) {
     return typeof globalThis.TavernHelper?.[name] === 'function';
-}
-
-function promptBrief(p, limit) {
-    return {
-        id: String(p.id),
-        name: p.name,
-        enabled: !!p.enabled,
-        role: p.role,
-        position: p.position ? (p.position.type === 'in_chat'
-            ? `in_chat d${p.position.depth} o${p.position.order}`
-            : 'relative') : '(占位符)',
-        chars: (p.content || '').length,
-        content: (p.content || '').slice(0, limit),
-    };
 }
 
 function findPrompt(preset, key) {
@@ -77,25 +64,33 @@ function thStatus() {
 
 /* ------------------------------ 预设提示词 ------------------------------ */
 
-function presetPrompts({ name = 'in_use', contentLimit = 80, includeUnused = true } = {}) {
+function presetPrompts({ name = 'in_use', contentLimit = 0, includeUnused = true } = {}) {
     const api = th();
     const preset = api.getPreset(name);
     const limit = Math.max(0, Number(contentLimit) || 0);
+    const view = presetView(preset, { contentLimit: limit, includeUnused: !!includeUnused });
     return {
         ok: true,
         preset: name,
         loaded_preset: api.getLoadedPresetName?.() ?? null,
-        total: preset.prompts.length + (preset.prompts_unused?.length || 0),
-        budget: {
-            max_context: preset.settings?.max_context,
-            max_completion_tokens: preset.settings?.max_completion_tokens,
-            temperature: preset.settings?.temperature,
-            top_p: preset.settings?.top_p,
-        },
-        prompts: preset.prompts.map(p => promptBrief(p, limit)),
-        unused: includeUnused ? (preset.prompts_unused || []).map(p => promptBrief(p, limit)) : undefined,
-        hint: '标识（id）就是 order 里用的 identifier；in_chat 的提示词靠 depth + order 决定插入位置，relative 的靠列表顺序。',
+        total: view.stats.total,
+        enabled_count: view.stats.enabled,
+        chars: view.stats.chars,
+        settings: view.settings,
+        extensions: view.extensions,
+        prompts: view.prompts,
+        unused: view.unused,
+        hint: limit > 0
+            ? `正文按 ${limit} 字截断；要全文把 contentLimit 传 0。标识（id）就是 order 里用的 identifier；in_chat 靠 depth + order 决定插入位置，relative 靠列表顺序。`
+            : '正文为全文。标识（id）就是 order 里用的 identifier；in_chat 靠 depth + order 决定插入位置，relative 靠列表顺序。',
     };
+}
+
+function presetGet({ name = 'in_use', raw = false, rawLimit = 120000 } = {}) {
+    const api = th();
+    const preset = api.getPreset(name);
+    const snap = presetSnapshot(preset, { raw: !!raw, rawLimit });
+    return { ...snap, preset: name, loaded_preset: api.getLoadedPresetName?.() ?? null };
 }
 
 async function presetPromptEdit({
@@ -351,9 +346,15 @@ export const TOOLS = [
     },
     {
         name: 'preset.prompts', kind: 'read',
-        desc: '列出预设里的全部提示词（含未启用区）：id / 显示名 / 是否启用 / role / 插入位置（in_chat 的 depth+order 或 relative）/ 字符数 / 正文前若干字。改预设前先看清楚。',
-        params: { name: '预设名，默认 in_use（当前生效的）', contentLimit: '正文预览字数，默认 80，传 0 只给统计', includeUnused: '是否包含未启用区，默认 true' },
+        desc: '逐条读预设提示词（含未启用区）：id / 显示名 / 是否启用 / role / 插入位置（in_chat 的 depth+order 或 relative）/ 字符数 / 正文。默认返回全文，并带完整采样设置与扩展摘要。',
+        params: { name: '预设名，默认 in_use（当前生效的）', contentLimit: '正文上限字数，默认 0 = 全文；给正数才截断', includeUnused: '是否包含未启用区，默认 true' },
         run: a => presetPrompts(a),
+    },
+    {
+        name: 'preset.get', kind: 'read',
+        desc: '整份预设快照：全部提示词与未启用区（正文全文）+ 全部采样设置 + extensions 里有哪些键、多大。raw=true 另附酒馆存盘的原始 JSON（prompts/prompts_unused/settings/extensions），可用来核对任何字段。',
+        params: { name: '预设名，默认 in_use', raw: '是否附原始 JSON，默认 false', rawLimit: '原始 JSON 上限字数，默认 120000' },
+        run: a => presetGet(a),
     },
     {
         name: 'preset.promptEdit', kind: 'write',

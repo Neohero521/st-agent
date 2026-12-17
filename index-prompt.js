@@ -12,10 +12,10 @@ import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, s
 import { registerChatTools } from './index-tools.js';
 import { toolByName, toolsPrompt, activeTools } from './tools.js';
 import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
+import { collectPresetBlocks, clampPresetCharLimit } from './adv-lib-preset-pure.js';
 
 /* ------------------------------ 系统提示 ------------------------------ */
 
-const PRESET_CHAR_LIMIT = 6000;
 const CHAT_LINE_LIMIT = 600;
 
 /**
@@ -60,11 +60,14 @@ ${picked.join(String.fromCharCode(10))}
 /**
  * 每轮生成前读一次用户当前的 Chat Completion 预设。
  *
- * 只取「系统提示类」的块（主提示 / 越狱或后置指令），刻意跳过三类东西：
- *   - marker 占位（worldInfoBefore/After、chatHistory、dialogueExamples…）
- *   - 对话示例、聊天记录
- *   - 世界书注入
- * 这些是为角色扮演准备的，塞进 Agent 的工具循环只会污染上下文、把工具协议冲掉。
+ * v1.53 起不再只认「带 system_prompt 的块」。旧实现按 system_prompt 过滤，预设里
+ * 用「插入到聊天中」（in_chat，深度 0/4 那类）写的破限、nudge、作者注会被整段跳过，
+ * 用户看到的就是「预设读不全」。现在规则改成：
+ *   - 跳过 marker 与占位符（worldInfoBefore/After、chatHistory、dialogueExamples…），
+ *     它们的内容由酒馆在生成时填，读出来是空壳；
+ *   - 其余全部收下，不管角色是 system/user/assistant、位置是 relative 还是 in_chat，
+ *     顺序按「relative 原序 + in_chat 由浅到深」，每条前面标【名字｜角色｜位置】。
+ * 总量上限由设置项 presetCharLimit 控制（默认 12000 字，可在抽屉里调）。
  *
  * 每轮都重读：用户在生成过程中改了预设，下一轮立刻生效，不用重开酒馆。
  */
@@ -74,25 +77,15 @@ function readPresetBlocks() {
         // 预设的「已展开」形态在 chatCompletionSettings（即 oai_settings）里。
         // 不能用 getSelectedPreset()——它只返回下拉框的 value（一个下标字符串），拿不到内容。
         const s = c.chatCompletionSettings;
-        if (!s || !Array.isArray(s.prompts)) return null;
-        const name = String(s.preset_settings_openai || '');
+        const collected = collectPresetBlocks(s, { limit: clampPresetCharLimit(settings.presetCharLimit) });
+        if (!collected) return null;
 
-        const picked = [];
-        for (const p of s.prompts) {
-            if (!p || p.marker) continue;
-            const ident = String(p.identifier || '');
-            if (ident === 'chatHistory' || ident === 'dialogueExamples' || ident === 'worldInfoBefore' || ident === 'worldInfoAfter') continue;
-            if (!p.system_prompt && ident !== 'jailbreak') continue;
-            const body = String(p.content || '').trim();
-            if (!body) continue;
-            picked.push(body);
+        let text = collected.text;
+        if (collected.truncated) {
+            text += String.fromCharCode(10) + `…（预设共 ${collected.chars} 字，已按上限 ${collected.limit} 字截断；要全文用 preset.get）`;
         }
-        if (!picked.length) return null;
-
-        let text = picked.join(String.fromCharCode(10, 10));
-        if (text.length > PRESET_CHAR_LIMIT) text = text.slice(0, PRESET_CHAR_LIMIT) + String.fromCharCode(10) + '…（预设过长，已截断）';
         try { text = c.substituteParams?.(text) || text; } catch { /* 宏展开失败就用原文 */ }
-        return { name, text };
+        return { name: collected.name, text, blocks: collected.blocks.length, truncated: collected.truncated };
     } catch {
         return null;
     }

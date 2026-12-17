@@ -50,6 +50,7 @@ export function loadSettings() {
     settings.maxHistoryChars = clampNum(settings.maxHistoryChars, 2000, 200000, DEFAULT_SETTINGS.maxHistoryChars);
     settings.sessionLimit = clampNum(settings.sessionLimit, 1, 200, DEFAULT_SETTINGS.sessionLimit);
     settings.sessionCharBudget = clampNum(settings.sessionCharBudget, 50000, 5000000, DEFAULT_SETTINGS.sessionCharBudget);
+    settings.presetCharLimit = clampNum(settings.presetCharLimit, 1000, 60000, DEFAULT_SETTINGS.presetCharLimit);
     if (!['auto', 'write', 'all'].includes(settings.approval)) settings.approval = DEFAULT_SETTINGS.approval;
     if (!['auto', 'off'].includes(settings.streamMode)) settings.streamMode = DEFAULT_SETTINGS.streamMode;
     if (!['preset', 'isolated'].includes(settings.genPresetMode)) settings.genPresetMode = DEFAULT_SETTINGS.genPresetMode;
