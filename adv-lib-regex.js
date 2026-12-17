@@ -1,5 +1,9 @@
 import { getContext } from '../../../extensions.js';
 import { writeCardExtensions } from './adv-lib-card.js';
+import { toStRegexScript, stripRegexShell } from './adv-lib-spec-pure.js';
+
+// v1.45：写卡器 3.1.63 正则规范纯函数，re-export 供工具/测试复用。
+export { toStRegexScript, stripRegexShell };
 
 /**
  * 角色卡「正则位」（scoped regex）读写。
@@ -105,6 +109,9 @@ export async function upsertScoped(ch, script) {
         promptOnly: false,
         runOnEdit: false,
         substituteRegex: 0,
+        trimStrings: [],
+        minDepth: null,
+        maxDepth: null,
     }, script);
     const idx = list.findIndex(r => r && ((base.id && r.id === base.id) || (base.scriptName && r.scriptName === base.scriptName)));
     const created = idx < 0;
@@ -123,4 +130,48 @@ export function allRegexes(ch) {
         ...global.map(r => ({ scope: 'global', ...r })),
         ...scopedScripts(ch).map(r => ({ scope: 'scoped', character: ch.avatar, ...r })),
     ];
+}
+
+/**
+ * 把旧版留在「全局正则」里的同名/同 id 固定正则迁进当前卡（照抄写卡器 3.1.63 自动迁移）。
+ * 典型场景：v1.42 之前 mvu.statusbar 把 6 条 MVU 正则写进全局，导致所有卡都被影响；
+ * 现在写入卡内后，用本函数把全局残留按 id/name 精确搬走，避免重复生效。
+ * 默认 dryRun=true 只预演；dryRun=false 才真正 upsert 进卡并从全局删除。
+ */
+export async function migrateGlobalRegexesToScoped({ ch, names, ids, dryRun = true } = {}) {
+    const target = ch || charBy();
+    if (!target) throw new Error('没有目标角色卡：迁移全局正则需要指定 card 或先打开一张卡');
+    const ctx = getContext();
+    const globalList = Array.isArray(ctx.extensionSettings?.regex) ? ctx.extensionSettings.regex : [];
+    const nameSet = new Set((Array.isArray(names) ? names : []).map(String));
+    const idSet = new Set((Array.isArray(ids) ? ids : []).map(String));
+    if (!nameSet.size && !idSet.size) {
+        throw new Error('需要 names 或 ids 指定要迁移的全局正则（避免误搬用户其它全局正则）');
+    }
+    const matched = globalList.filter(r => {
+        if (idSet.size && idSet.has(String(r.id))) return true;
+        if (nameSet.size && nameSet.has(String(r.scriptName || r.script_name || r.name || ''))) return true;
+        return false;
+    });
+    const migrated = [];
+    for (const r of matched) {
+        const norm = toStRegexScript(r) || r;
+        if (dryRun) {
+            migrated.push({ id: r.id, name: r.scriptName || r.script_name || '', dry_run: true });
+            continue;
+        }
+        const res = await upsertScoped(target, norm);
+        migrated.push({ id: r.id, name: r.scriptName || r.script_name || '', created: res.created, scoped_total: res.total });
+    }
+    let removedGlobal = [];
+    if (!dryRun && matched.length) {
+        const mIds = new Set(matched.map(r => String(r.id)));
+        ctx.extensionSettings.regex = globalList.filter(r => !mIds.has(String(r.id)));
+        ctx.saveSettingsDebounced?.();
+        removedGlobal = matched.map(r => ({ id: r.id, name: r.scriptName || r.script_name || '' }));
+    }
+    return {
+        ok: true, dryRun: !!dryRun, card: target.avatar,
+        matched: matched.length, migrated, removedGlobal,
+    };
 }

@@ -9,11 +9,11 @@
  *   · 落盘前统一剥掉 <#escape-ejs> 外层（那只是交付时防执行用的）。
  */
 
-import { loadBook, setEntry, getEntries, entryFields } from './adv-lib-world.js';
+import { loadBook, setEntry, getEntries, entryFields, createWorldbook, updateWorldbookWith, createWorldbookEntries } from './adv-lib-world.js';
 import { c } from './adv-lib-core.js';
 import { toPlacement } from './tools-set-c.js';
-import { charBy, scopedScripts, upsertScoped, allRegexes, scopedAllowed } from './adv-lib-regex.js';
-import { writeCardExtensions } from './adv-lib-card.js';
+import { charBy, scopedScripts, upsertScoped, allRegexes, scopedAllowed, migrateGlobalRegexesToScoped } from './adv-lib-regex.js';
+import { writeCardExtensions, createCharacterCard, rebindCharWorldbooks } from './adv-lib-card.js';
 import { fixedMvuRegexes, wrapHtml, unwrapHtml, buildSchemaScript, MVU_RUNTIME_ID, MVU_SCHEMA_ID, FIXED_MVU_REGEX_IDS } from './adv-lib-mvu-assets.js';
 import { normalizeEntryComment, entryTemplate, normalizeEntryContent, wcInitVarYaml, wcVarUpdateRule, wcVarUpdateRuleContract, wcVarUpdateRuleFromInitVar, wcVarOutputFormat, wcVarOutputEmphasis, wcStatusPlaceholder, wcVarListContent } from './adv-lib-wc-entries.js';
 import { WC_STATUS_TEMPLATE, mockScript, ensureHtmlDoc, injectMock, parseInitVarYaml, shimStatusBarHtml } from './adv-lib-mvu-preview.js';
@@ -1544,6 +1544,83 @@ export const TOOLS = [
                 items,
             };
         },
+    },
+    {
+        name: 'world.bindChar',
+        kind: 'write',
+        desc: '把世界书绑定到角色卡（写 data.extensions.world 主书 + data.extensions.worlds 副书，走统一 extensions 通道并同步 json_data）。区别于 lb.bindChat（只绑当前聊天）。',
+        params: {
+            card: 'string 可选，头像/角色名（默认当前角色）',
+            primary: 'string 主世界书名',
+            additional: 'array 可选，副世界书名数组',
+        },
+        run: async a => {
+            const ch = charBy(a.card || c().characterId);
+            if (!ch) throw new Error('没有目标角色卡：world.bindChar 需要 card 或先打开一张卡');
+            return rebindCharWorldbooks(ch.avatar, { primary: a.primary, additional: a.additional });
+        },
+    },
+    {
+        name: 'world.createBook',
+        kind: 'write',
+        desc: '新建世界书并可一次写入条目（已存在且有条目时不覆盖，返回 ok:false 而非误删）。条目字段兼容 TavernHelper 风格（strategy/recursion/enabled/position 字符串）与 ST 风格。',
+        params: {
+            name: 'string 世界书名',
+            entries: 'array 可选，条目数组（comment/content/keys/position/constant/depth/order/enabled…）',
+        },
+        run: async a => createWorldbook(a.name, Array.isArray(a.entries) ? a.entries : []),
+    },
+    {
+        name: 'world.batchEntries',
+        kind: 'write',
+        desc: '批量追加或整体替换世界书条目。mode=append（默认，uid 冲突自动换新、不覆盖已有）；mode=replace 时用 entries 整体替换该书条目（替换前建议先 world.get 备份）。',
+        params: {
+            name: 'string 世界书名',
+            entries: 'array 条目数组',
+            mode: 'string append|replace',
+        },
+        run: async a => {
+            if (String(a.mode || 'append') === 'replace') {
+                return updateWorldbookWith(a.name, () => (Array.isArray(a.entries) ? a.entries : []));
+            }
+            return createWorldbookEntries(a.name, Array.isArray(a.entries) ? a.entries : []);
+        },
+    },
+    {
+        name: 'regex.migrateGlobal',
+        kind: 'write',
+        desc: '把旧版写在全局正则里的同名/同 id 正则迁移进当前卡（卡内 regex_scripts + 自动开 character_allowed_regex 闸），并从全局删除，避免单卡正则污染所有卡。默认 dry_run=true 只预演；确认后传 dry_run:false。通常在 mvu.statusbar/mvu.build 后对 6 条固定 MVU 正则执行。',
+        params: {
+            card: 'string 可选，目标卡（默认当前）',
+            names: 'array 正则名 scriptName',
+            ids: 'array 正则 id',
+            dry_run: 'boolean 默认 true',
+        },
+        run: async a => {
+            const ch = charBy(a.card || c().characterId);
+            if (!ch) throw new Error('没有目标角色卡：regex.migrateGlobal 需要 card 或先打开一张卡');
+            return migrateGlobalRegexesToScoped({ ch, names: a.names, ids: a.ids, dryRun: a.dry_run !== false });
+        },
+    },
+    {
+        name: 'char.createV2',
+        kind: 'write',
+        desc: '新建角色卡（V2 完整卡）：除基础字段外支持 extensions（regex_scripts / tavern_helper.scripts / world 等）随 chara_card_v2 的 json_data 一起落盘，导入导出不丢。默认头像。',
+        params: {
+            name: 'string 角色名',
+            description: 'string',
+            personality: 'string',
+            scenario: 'string',
+            first_mes: 'string 开场白',
+            mes_example: 'string',
+            creator_notes: 'string',
+            system_prompt: 'string',
+            post_history_instructions: 'string',
+            tags: 'array',
+            world: 'string 绑定主世界书',
+            extensions: 'object 随卡落盘的扩展字段',
+        },
+        run: async a => createCharacterCard(a),
     },
     {
         name: 'chat.doctor',

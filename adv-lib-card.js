@@ -168,3 +168,96 @@ export function ensureCard(avatar) {
     if (!card) throw new Error(`找不到角色卡：${avatar || '(当前)'}（先打开一张卡）`);
     return card;
 }
+
+/**
+ * 新建角色卡（照抄写卡器 compat createCharacter）：
+ * FormData 走 /api/characters/create，同时带 chara_card_v2 的 json_data，
+ * 让 extensions（regex_scripts / tavern_helper.scripts / world）随卡导入导出，不依赖当前聊天。
+ */
+export async function createCharacterCard(opts = {}) {
+    const name = String(opts.name || '').trim();
+    if (!name) throw new Error('角色名为空');
+    const firstMes = opts.first_mes || (Array.isArray(opts.first_messages) ? opts.first_messages[0] : '') || '';
+    const tags = Array.isArray(opts.tags) ? opts.tags : (opts.tags ? String(opts.tags).split(',').map(s => s.trim()).filter(Boolean) : []);
+    const extensions = (opts.extensions && typeof opts.extensions === 'object') ? opts.extensions : {};
+    const fd = new FormData();
+    const fields = {
+        ch_name: name,
+        description: opts.description || '',
+        personality: opts.personality || '',
+        scenario: opts.scenario || '',
+        first_mes: firstMes,
+        mes_example: opts.mes_example || '',
+        creator_notes: opts.creator_notes || '',
+        system_prompt: opts.system_prompt || '',
+        post_history_instructions: opts.post_history_instructions || '',
+        creator: opts.creator || 'Neohero521',
+        character_version: opts.character_version || '1.0',
+        talkativeness: opts.talkativeness || '0.5',
+        fav: opts.fav ? 'true' : 'false',
+        world: opts.world || '',
+        extensions: '{}',
+    };
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    fd.append('json_data', JSON.stringify({
+        spec: 'chara_card_v2',
+        spec_version: '2.0',
+        data: {
+            name,
+            description: fields.description,
+            personality: fields.personality,
+            scenario: fields.scenario,
+            first_mes: fields.first_mes,
+            mes_example: fields.mes_example,
+            creator_notes: fields.creator_notes,
+            system_prompt: fields.system_prompt,
+            post_history_instructions: fields.post_history_instructions,
+            tags,
+            creator: fields.creator,
+            character_version: fields.character_version,
+            extensions,
+        },
+    }));
+    const headers = (c() && typeof c().getRequestHeaders === 'function') ? c().getRequestHeaders({ omitContentType: true }) : {};
+    const res = await fetchWithTimeout('/api/characters/create', { method: 'POST', headers, body: fd }, 60000);
+    if (!res.ok) throw new Error('创建角色失败：' + res.status + ' ' + String(await res.text().catch(() => '')).slice(0, 160));
+    const avatar = String(await res.text()).trim().replace(/^"|"$/g, '');
+    try { await c().getCharacters?.(); } catch { /* ignore */ }
+    return { ok: true, name, avatar };
+}
+
+/** 读角色卡主/副世界书绑定（data.extensions.world / worlds）。 */
+export function getCharWorldbookNames(avatar) {
+    const card = findCard(avatar);
+    if (!card) throw new Error(`找不到角色卡：${avatar || '(当前)'}`);
+    const d = card.data || card;
+    const ext = d.extensions || {};
+    return {
+        primary: ext.world || d.world || '',
+        additional: Array.isArray(ext.worlds) ? ext.worlds.slice() : [],
+    };
+}
+
+/**
+ * 绑定角色卡主世界书 + 副世界书（照抄写卡器 rebindCharWorldbooks）：
+ * 写 data.extensions.world / worlds，走统一 extensions 通道（edit-attribute→merge→TH），
+ * 并同步内存对象与顶层 data.world。
+ */
+export async function rebindCharWorldbooks(avatar, payload = {}) {
+    const card = findCard(avatar);
+    if (!card) throw new Error(`找不到角色卡：${avatar || '(当前)'}`);
+    const primary = payload.primary !== undefined ? String(payload.primary) : ((card.data && card.data.extensions && card.data.extensions.world) || '');
+    const additional = Array.isArray(payload.additional)
+        ? payload.additional.map(String)
+        : ((card.data && card.data.extensions && Array.isArray(card.data.extensions.worlds)) ? card.data.extensions.worlds : []);
+    const r = await writeCardExtensions(card.avatar, ext => {
+        ext.world = primary;
+        ext.worlds = additional;
+        return ext;
+    });
+    if (card.data) {
+        card.data.world = primary;
+        card.data.extensions = Object.assign({}, card.data.extensions || {}, { world: primary, worlds: additional });
+    }
+    return { ok: true, avatar: card.avatar, primary, additional, channel: r.channel, tried: r.tried };
+}
