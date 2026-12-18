@@ -216,6 +216,9 @@ export async function runAgent(task) {
                         draft.finalize({ keep: true, text: visible, reasoning: streamReasoning });
                         finalText = visible;
                         addLog('plan', '已停止：中断前的正文已保留');
+                    } else if (streamReasoning) {
+                        draft.finalize({ keep: false, reasoning: streamReasoning });
+                        addLog('error', '已停止：正文尚未生成，已保留思考过程');
                     } else {
                         draft.cleanup();
                         addLog('error', '已停止');
@@ -265,11 +268,16 @@ export async function runAgent(task) {
             // 这里必须在解析工具调用/弹审批卡之前停下，避免用户点了停止仍继续执行工具。
             if (abortController?.signal?.aborted) {
                 const visible = interruptedVisibleText(reply || streamText);
+                const reasoning = streamReasoning || generated.reasoning || '';
                 if (visible) {
                     draft.finish(generated.streamed);
-                    draft.finalize({ keep: true, text: visible, reasoning: streamReasoning || generated.reasoning });
+                    draft.finalize({ keep: true, text: visible, reasoning });
                     finalText = visible;
                     addLog('plan', '已停止：中断前的正文已保留');
+                } else if (reasoning) {
+                    draft.finish(generated.streamed);
+                    draft.finalize({ keep: false, reasoning });
+                    addLog('error', '已停止：正文尚未生成，已保留思考过程');
                 } else {
                     draft.cleanup();
                     addLog('error', '已停止');
