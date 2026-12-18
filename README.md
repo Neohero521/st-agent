@@ -2,7 +2,7 @@
 
 运行在 SillyTavern 与 JS-Slash-Runner（酒馆助手）内部的通用 Agent 扩展。
 
-> 当前版本：**v1.61.1 · Minimal Agent Kernel**
+> 当前版本：**v1.61.2 · Minimal Agent Kernel**
 >
 > 本版本只保留 Agent 运行时和通用宿主操控通道。角色卡、世界书、预设、正则、脚本、变量、楼层、MVU/EJS 等专用写卡 CRUD 与生成/审计子系统已移除；需要操作这些宿主对象时，由 Agent 通过 `th.call`、`st.command` 或 `js.eval` 调用真实接口。
 
@@ -56,7 +56,9 @@ public/scripts/extensions/third-party/st-agent
 st-agent-bridge/
 ```
 
-并在 SillyTavern `config.yaml` 中启用服务端插件后重启。桥接默认只监听本机；不要在没有鉴权和网络隔离的情况下暴露到公网。
+也可以使用 `install.sh <SillyTavern目录> --with-bridge` 或 `install.ps1 <SillyTavern目录> -WithBridge` 一并复制。随后在 SillyTavern `config.yaml` 中启用服务端插件并重启。
+
+桥接的 `denyGlobs` 会拦截文件读取、搜索、复制、移动、删除和写入等专用文件接口，但它不是操作系统级沙箱；启用 `exec` 后，已批准的 Shell 命令仍可访问主机权限内的文件。不要把桥接暴露到公网，也不要在不受信任的 Agent 任务中批准命令执行。
 
 ## 与正常酒馆聊天隔离
 
@@ -78,9 +80,11 @@ npm test
 当前测试覆盖：
 
 - 聊天工具隔离与聊天通道审批策略；
+- 子任务写授权动态提权；
 - Agent 未知工具纠错与临时错误策略；
 - 重复工具调用守卫；
-- 工具调用/结果历史压缩配对。
+- 工具调用/结果历史压缩配对；
+- 桥接路径边界与敏感文件规则。
 
 修改入口、UI 或工具注册后，还应在真实 SillyTavern 页面或浏览器设备模拟中验证魔法棒入口、面板开关、设置和会话交互。
 

@@ -91,9 +91,17 @@ export const CONTROL_TOOLS = [
             const command = String(a?.command || '').trim();
             if (!command.startsWith('/')) throw new Error('st.command 需要以 / 开头的命令');
             const c = ctx();
-            if (!c?.executeSlashCommandsWithOptions) throw new Error('当前酒馆版本没有 executeSlashCommandsWithOptions');
-            const result = await c.executeSlashCommandsWithOptions(command, { showOutput: false });
-            return { ok: true, result: clip(result) };
+            if (typeof c?.executeSlashCommandsWithOptions === 'function') {
+                const result = await c.executeSlashCommandsWithOptions(command, { showOutput: false });
+                return { ok: true, via: 'SillyTavern.executeSlashCommandsWithOptions', result: clip(result) };
+            }
+            // 旧版/裁剪版 context 没透出 ST 原生执行器时，JSR 的 triggerSlash 是等价回退。
+            const th = thApi();
+            if (typeof th?.triggerSlash === 'function') {
+                const result = await th.triggerSlash(command);
+                return { ok: true, via: 'TavernHelper.triggerSlash', result: clip(result) };
+            }
+            throw new Error('当前环境既没有 executeSlashCommandsWithOptions，也没有 TavernHelper.triggerSlash');
         },
     },
     {

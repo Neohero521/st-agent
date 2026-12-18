@@ -35,7 +35,7 @@ export const TOOLS = [
             + '适合独立的环境探查、API 盘点、日志归纳和批量只读分析；'
             + '不适合需要与用户来回确认、或依赖主对话完整上下文的事（子任务只能看到你写的 task）。'
             + '默认 wait=true 当场返回结论；wait=false 只返回 started subagent <name>，之后用 sub.result 取。'
-            + '默认子任务只读（allowWrite=false）：允许它执行写入或高危工具需显式传 allowWrite=true，且仍受审批策略约束。'
+            + '默认子任务只读（allowWrite=false）；显式传 allowWrite=true 的 spawn 会按高危委派单独审批，批准后子任务在该授权范围内自主执行，不会逐条弹审批。'
             + `同时最多 ${SUB_LIMITS.MAX_RUNNING} 个子任务，子任务不能再派子任务。`,
         params: {
             description: 'string 3-5 个词说清要干什么（给人看，进日志）',

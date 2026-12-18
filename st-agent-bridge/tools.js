@@ -88,13 +88,22 @@ function resolvePath(input, opts = {}) {
     return abs;
 }
 
-function denyCheck(absPath) {
+function isDenied(absPath) {
     const cfg = getConfig();
+    const posixAbs = toPosix(absPath);
     const rel = toPosix(path.relative(ST_ROOT, absPath));
-    for (const pat of cfg.denyGlobs || []) {
-        if (globToRegExp(pat).test(rel) || globToRegExp(pat).test(path.basename(absPath))) {
-            throw new Error(`该路径受保护，禁止访问：${absPath}`);
-        }
+    const base = path.basename(absPath);
+    return (cfg.denyGlobs || []).some(pat => {
+        const re = globToRegExp(pat);
+        // 同时匹配：相对 ST_ROOT 的路径、绝对路径、basename。
+        // 否则 extraRoots 在 ST_ROOT 之外时，**/.env 这类规则会因 ../ 前缀失效。
+        return re.test(rel) || re.test(posixAbs) || re.test(base);
+    });
+}
+
+function denyCheck(absPath) {
+    if (isDenied(absPath)) {
+        throw new Error(`该路径受保护，禁止访问：${absPath}`);
     }
     return true;
 }
@@ -209,9 +218,10 @@ function walkFiles(baseDir, { maxFiles = 5000, followSymlinks = false } = {}) {
  */
 async function globFiles(pattern, cwd, limit = 300) {
     const base = cwd ? resolvePath(cwd) : ST_ROOT;
+    denyCheck(base);
     const isAbs = path.isAbsolute(pattern);
     const re = globToRegExp(isAbs ? pattern : toPosix(pattern));
-    const files = walkFiles(base);
+    const files = walkFiles(base).filter(file => !isDenied(file));
     const hits = [];
     for (const file of files) {
         const rel = isAbs ? toPosix(file) : toPosix(path.relative(base, file));
@@ -228,6 +238,7 @@ async function globFiles(pattern, cwd, limit = 300) {
  */
 async function grepFiles(pattern, targetPath, opts = {}) {
     const base = targetPath ? resolvePath(targetPath) : ST_ROOT;
+    denyCheck(base);
     const limit = Number(opts.limit) || 200;
     const contextLines = Number(opts.contextLines) || 0;
     const fileGlob = opts.glob ? globToRegExp(opts.glob) : null;
@@ -242,6 +253,7 @@ async function grepFiles(pattern, targetPath, opts = {}) {
     const files = stat.isFile() ? [base] : walkFiles(base);
     const hits = [];
     for (const file of files) {
+        if (isDenied(file)) continue;
         const rel = toPosix(path.relative(base, file));
         if (fileGlob && !fileGlob.test(rel) && !fileGlob.test(toPosix(path.basename(file)))) continue;
         let content;
@@ -266,6 +278,7 @@ async function grepFiles(pattern, targetPath, opts = {}) {
 
 function ls(targetPath, depth = 1) {
     const abs = resolvePath(targetPath || '.');
+    denyCheck(abs);
     const maxDepth = Math.min(Math.max(Number(depth) || 1, 1), 5);
     const entries = [];
     const visit = (dir, level) => {
@@ -291,6 +304,7 @@ function ls(targetPath, depth = 1) {
 
 function statOf(p) {
     const abs = resolvePath(p);
+    denyCheck(abs);
     const st = fs.statSync(abs);
     return {
         path: abs,
@@ -375,6 +389,7 @@ function editText(p, oldText, newText, replaceAll = false) {
 
 function mkdir(p) {
     const abs = resolvePath(p, { mustExist: false });
+    denyCheck(abs);
     ensureDir(abs);
     audit({ op: 'mkdir', path: abs });
     return { path: abs, ok: true };
@@ -383,6 +398,8 @@ function mkdir(p) {
 function copy(from, to) {
     const src = resolvePath(from);
     const dst = resolvePath(to, { mustExist: false });
+    denyCheck(src);
+    denyCheck(dst);
     const st = fs.statSync(src);
     if (st.isDirectory()) {
         ensureDir(dst);
@@ -395,8 +412,11 @@ function copy(from, to) {
     return { from: src, to: dst, bytes: st.isFile() ? st.size : null, ok: true };
 }
 
-function move(from, to) {    const src = resolvePath(from);
+function move(from, to) {
+    const src = resolvePath(from);
     const dst = resolvePath(to, { mustExist: false });
+    denyCheck(src);
+    denyCheck(dst);
     ensureDir(path.dirname(dst));
     if (fs.existsSync(dst)) backupFile(dst);
     fs.renameSync(src, dst);
@@ -409,6 +429,7 @@ function remove(p, confirm, recursive) {
     if (!cfg.allowDelete) throw new Error('服务端配置已禁用删除操作（config.json: allowDelete=false）');
     if (confirm !== true) throw new Error('删除是高危操作，必须传 confirm: true');
     const abs = resolvePath(p);
+    denyCheck(abs);
     const roots = getRoots();
     if (roots.some(r => r === abs)) throw new Error('不能删除允许范围内的根目录');
     const st = fs.statSync(abs);
@@ -492,6 +513,8 @@ module.exports = {
     getConfig,
     loadConfig,
     resolvePath,
+    isDenied,
+    denyCheck,
     info,
     ls,
     statOf,

@@ -1,8 +1,7 @@
-import { streamChatCompletion } from './index-stream.js';
-import { parseToolCalls, extractFinal } from './index-loop.js';
+import { parseToolCalls, extractFinal, stepGenerate } from './index-loop.js';
 import { executeTool, riskOf } from './index-risk.js';
 import { activeTools } from './tools.js';
-import { settings, generateOverride, uiHooks } from './index-state.js';
+import { uiHooks } from './index-state.js';
 
 /**
  * 子任务（对标 deepseek-harness 的 subagent / spawn-in-process）
@@ -140,11 +139,9 @@ async function loop(sub) {
         if (sub.status === 'cancelled' || sub.ctl.signal.aborted) return;
         sub.steps = step;
 
-        // 父级若挂了 mockGenerate（自测 / 演示），子任务也跟着走 mock：同一套输出协议，便于端到端验证
-        const text = generateOverride
-            ? await withGenLock(() => generateOverride(messages))
-            : (await withGenLock(() => streamChatCompletion(messages, { signal: sub.ctl.signal }))).text;
-        const raw = String(text || '');
+        // 与主 Agent 共用生成出口：连接配置、当前 API、流式失败回退和 mock 都保持一致。
+        const generated = await withGenLock(() => stepGenerate(messages, {}, sub.ctl.signal));
+        const raw = String(generated.text || '');
         pushOut(sub, { kind: 'text', step, text: raw.slice(0, 800) + (raw.length > 800 ? '…' : '') });
         const calls = parseToolCalls(raw);
         const final = extractFinal(raw);

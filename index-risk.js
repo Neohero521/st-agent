@@ -1,6 +1,7 @@
 import { toolByName, activeTools } from './tools.js';
 import { planGate } from './index-plan.js';
 import { unknownToolHint } from './index-agent-policy.js';
+import { adjustRiskLevel } from './risk-pure.js';
 
 /* ------------------------------ 风险分级 ------------------------------ */
 
@@ -23,7 +24,8 @@ export function riskOf(call) {
     const tool = toolByName(call.name);
     let level = tool?.kind === 'dangerous' || tool?.kind === 'exec' ? 3 : tool?.kind === 'write' ? 2 : 1;
     if (HIGH_RISK_PATTERNS.some(re => re.test(call.name))) level = 3;
-    return level;
+    // 子任务默认只读；一旦模型在 spawn 时显式申请写/高危授权，这次委派本身就是权限提升点。
+    return adjustRiskLevel(call.name, call.args, level);
 }
 
 export function batchLines(calls) {

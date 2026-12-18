@@ -494,7 +494,7 @@ export async function continueText(list, first, handlers = {}, maxTokens = 0, li
  * 优先级：调试 override → 指定连接配置（流式）→ 酒馆当前 chat completion（真流式）
  *        → 回退 generateRaw 全文 + 打字机补放。
  */
-export async function stepGenerate(list, handlers = {}) {
+export async function stepGenerate(list, handlers = {}, signal = abortController?.signal) {
     const onText = handlers.onText;
     const onReasoning = handlers.onReasoning;
     // 每个出口都带一次截断体检：上层据此决定续写还是当成完整结论
@@ -505,7 +505,7 @@ export async function stepGenerate(list, handlers = {}) {
 
     if (typeof generateOverride === 'function') {
         const text = await generateOverride(list);
-        await typewrite(text, onText, abortController?.signal);
+        await typewrite(text, onText, signal);
         return finish(text, '', false);
     }
 
@@ -519,7 +519,7 @@ export async function stepGenerate(list, handlers = {}) {
             extractData: true,
             includePreset: false,
             includeInstruct: false,
-            signal: abortController?.signal,
+            signal,
         });
         if (typeof request !== 'function') {
             const text = request?.content || '';
@@ -529,7 +529,7 @@ export async function stepGenerate(list, handlers = {}) {
         let text = '';
         let reasoning = '';
         for await (const chunk of request()) {
-            if (abortController?.signal?.aborted) break;
+            if (signal?.aborted) break;
             if (chunk?.text) { text = chunk.text; onText?.(text); }
             const r = chunk?.state?.reasoning;
             if (r && r !== reasoning) { reasoning = r; onReasoning?.(r, false); }
@@ -542,10 +542,10 @@ export async function stepGenerate(list, handlers = {}) {
     // kobold / novel / textgen 这些走 generateRaw + 打字机。
     if (settings.streamMode !== 'off' && c.mainApi === 'openai' && c.ChatCompletionService) {
         try {
-            const streamed = await streamChatCompletion(list, { onText, onReasoning });
+            const streamed = await streamChatCompletion(list, { onText, onReasoning, signal });
             return finish(streamed.text, streamed.reasoning, streamed.streamed);
         } catch (error) {
-            if (abortController?.signal?.aborted) throw error;
+            if (signal?.aborted) throw error;
             const message = String(error?.message || error);
             // 通道级损坏（Tauri / 老 WebView 的 locked stream）→ 记住本环境不可用，不再反复踩
             if (/pipeThrough|locked stream|ReadableStream/i.test(message)) {
@@ -559,7 +559,8 @@ export async function stepGenerate(list, handlers = {}) {
         }
     }
 
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const text = await rawGenerate(list);
-    await typewrite(text, onText, abortController?.signal);
+    await typewrite(text, onText, signal);
     return finish(text, '', false);
 }
