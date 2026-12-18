@@ -129,6 +129,85 @@ export function backoffMs(attempt, base = 1000, cap = 8000) {
     return Math.min(Math.round(cap * 1.15), Math.round(exp * (0.85 + Math.random() * 0.3)));
 }
 
+function readHeader(headers, name) {
+    if (!headers) return '';
+    try {
+        if (typeof headers.get === 'function') return headers.get(name) || '';
+    } catch { /* 某些类 Headers 实现可能在异常输入时抛错，继续走普通对象读取 */ }
+    const lower = name.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(headers, name)) return String(headers[name] ?? '');
+    if (Object.prototype.hasOwnProperty.call(headers, lower)) return String(headers[lower] ?? '');
+    for (const key of Object.keys(headers)) {
+        if (String(key).toLowerCase() === lower) return String(headers[key] ?? '');
+    }
+    return '';
+}
+
+/**
+ * 解析服务端显式指定的重试等待（对齐 DSH llm-pi-ai）：
+ * providerRetryAfterMs > retry-after-ms > retry-after（秒或 HTTP 日期）。
+ * 返回 0 表示没有可用值。
+ */
+export function providerRetryAfterMs(error) {
+    if (!error) return 0;
+    const direct = Number(error.providerRetryAfterMs ?? error.retryAfterMs ?? error.retry_after_ms);
+    if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+
+    const headers = error.headers || error.response?.headers || error.cause?.headers;
+    const msHeader = Number.parseFloat(readHeader(headers, 'retry-after-ms'));
+    if (Number.isFinite(msHeader) && msHeader > 0) return Math.round(msHeader);
+
+    const retryAfter = readHeader(headers, 'retry-after').trim();
+    if (!retryAfter) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(retryAfter)) {
+        const seconds = Number.parseFloat(retryAfter);
+        return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0;
+    }
+    const dateMs = Date.parse(retryAfter);
+    if (Number.isFinite(dateMs)) return Math.max(0, dateMs - Date.now());
+    return 0;
+}
+
+/**
+ * 临时错误的实际等待时间。服务端给了 Retry-After 时优先，但限制在 cap 内，
+ * 避免一个超长限流窗口把前端 Agent 永久挂住；用户仍可随时停止。
+ */
+export function retryWaitMs(error, attempt, { cap = 10000 } = {}) {
+    const serverMs = providerRetryAfterMs(error);
+    if (serverMs > 0) return Math.min(serverMs, cap);
+    return backoffMs(attempt);
+}
+
+/**
+ * 用户中止生成时，从已经流出的文本里抢救可展示的正文前缀。
+ * 截断在工具协议中间的 JSON 不展示；<final> 内的半句话保留。
+ */
+export function interruptedVisibleText(raw) {
+    let s = String(raw ?? '');
+    if (!s.trim()) return '';
+
+    const finals = [...s.matchAll(/<final[^>]*>([\s\S]*?)<\/final\s*>/gi)]
+        .map(m => m[1].trim())
+        .filter(Boolean);
+    if (finals.length) return finals[finals.length - 1];
+
+    const openFinal = /<final[^>]*>([\s\S]*)$/i.exec(s);
+    if (openFinal) {
+        const tail = openFinal[1]
+            .replace(/<\/?final[^>]*>/gi, '')
+            .trim();
+        if (tail) return tail;
+    }
+
+    // 正文后若已经开始工具调用，工具参数属于协议块，不能把半截 JSON 当回复展示。
+    const toolStart = s.search(/<\/?(?:tool_call|tool|invoke|function_calls|calls)\b/i);
+    if (toolStart >= 0) s = s.slice(0, toolStart);
+    return s
+        .replace(/<\/?final[^>]*>/gi, '')
+        .replace(/<\/?(?:plan|reasoning|thinking)\b[^>]*>[\s\S]*?(?:<\/(?:plan|reasoning|thinking)\s*>)?/gi, '')
+        .trim();
+}
+
 /**
  * 空轮（没有任何工具调用、也没有可展示结论）该怎么办。
  * @returns {'retry'|'stop'}

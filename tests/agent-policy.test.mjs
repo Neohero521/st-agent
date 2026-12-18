@@ -8,6 +8,9 @@ import {
     unknownToolHint,
     isTransientGenerateError,
     backoffMs,
+    providerRetryAfterMs,
+    retryWaitMs,
+    interruptedVisibleText,
     emptyTurnAction,
     lastStepHint,
     EMPTY_RETRY_HINT,
@@ -94,6 +97,31 @@ test('backoffMs：指数增长且带抖动边界', () => {
         assert.ok(v >= 700 && v <= 9200, `attempt ${i} = ${v}`);
     }
     assert.ok(backoffMs(10) <= 9200);
+});
+
+test('providerRetryAfterMs：支持毫秒头、秒头、Headers 对象和直接字段', () => {
+    assert.equal(providerRetryAfterMs({ providerRetryAfterMs: 1234 }), 1234);
+    assert.equal(providerRetryAfterMs({ headers: { 'retry-after-ms': '2500' } }), 2500);
+    assert.equal(providerRetryAfterMs({ headers: { 'Retry-After': '3' } }), 3000);
+    const headers = new Map([['retry-after', '0']]);
+    headers.get = key => Map.prototype.get.call(headers, String(key).toLowerCase());
+    assert.equal(providerRetryAfterMs({ headers }), 0);
+    assert.equal(providerRetryAfterMs({ response: { headers: { 'retry-after': 'nonsense' } } }), 0);
+});
+
+test('retryWaitMs：服务端等待时间优先并限制上限，否则使用指数退避', () => {
+    assert.equal(retryWaitMs({ headers: { 'retry-after': '30' } }, 0, { cap: 10000 }), 10000);
+    assert.equal(retryWaitMs({ providerRetryAfterMs: 1500 }, 0, { cap: 10000 }), 1500);
+    const jittered = retryWaitMs({}, 0, { cap: 10000 });
+    assert.ok(jittered >= 700 && jittered <= 1150);
+});
+
+test('interruptedVisibleText：保留正文和未闭合 final，丢弃半截工具 JSON', () => {
+    assert.equal(interruptedVisibleText('已经完成前半段，'), '已经完成前半段，');
+    assert.equal(interruptedVisibleText('<final>结论写了一半'), '结论写了一半');
+    assert.equal(interruptedVisibleText('准备调用：<tool_call name="x">{"a":'), '准备调用：');
+    assert.equal(interruptedVisibleText('<tool_call name="x">{"a":1}</tool_call>'), '');
+    assert.equal(interruptedVisibleText('   '), '');
 });
 
 test('emptyTurnAction：有正文就停，空且有重试额度才重试', () => {

@@ -14,7 +14,7 @@ import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
-import { isTransientGenerateError, backoffMs, emptyTurnAction, EMPTY_RETRY_HINT, lastStepHint } from './index-agent-policy.js';
+import { isTransientGenerateError, retryWaitMs, interruptedVisibleText, emptyTurnAction, EMPTY_RETRY_HINT, lastStepHint } from './index-agent-policy.js';
 
 /**
  * 工具条目的落盘负载。
@@ -185,18 +185,20 @@ export async function runAgent(task) {
             const draft = addStreamingDraft();
             let generated;
             let reply = '';
+            let streamText = '';
+            let streamReasoning = '';
             let continueRounds = 0;
             try {
                 generated = await stepGenerate(compactHistory(messages), {
-                    onText: text => draft.setText(text),
-                    onReasoning: (text, done) => draft.setReasoning(text, done),
+                    onText: text => { streamText = String(text || ''); draft.setText(streamText); },
+                    onReasoning: (text, done) => { streamReasoning = String(text || ''); draft.setReasoning(text, done); },
                 });
                 reply = generated.text || '';
                 // 撞上输出上限时别把半句话当结论：接着写，直到结构闭合
                 if (generated.truncated) {
                     const resumed = await continueText(compactHistory(messages), reply, {
-                        onText: text => draft.setText(text),
-                        onReasoning: (text, done) => draft.setReasoning(text, done),
+                        onText: text => { streamText = String(text || ''); draft.setText(streamText); },
+                        onReasoning: (text, done) => { streamReasoning = String(text || ''); draft.setReasoning(text, done); },
                         onNote: note => updateStatus(`第 ${steps} 步 · ${note}`),
                     }, settings.maxTokens);
                     reply = resumed.text;
@@ -207,6 +209,20 @@ export async function runAgent(task) {
                     }
                 }
             } catch (error) {
+                // 用户主动停止时，DSH 也会把已经流出的前缀落成中断消息，而不是直接丢空白。
+                if (abortController?.signal?.aborted) {
+                    const visible = interruptedVisibleText(streamText);
+                    if (visible) {
+                        draft.finalize({ keep: true, text: visible, reasoning: streamReasoning });
+                        finalText = visible;
+                        addLog('plan', '已停止：中断前的正文已保留');
+                    } else {
+                        draft.cleanup();
+                        addLog('error', '已停止');
+                    }
+                    finished = true;
+                    break;
+                }
                 draft.cleanup();
                 // ① 上下文窗口超限：把会话压成检查点、丢掉远端的旧轮次再重试。
                 //    这比"降 maxTokens"更对路——超限是历史太长，不是输出太长，降档只会让回复更短还照样超。
@@ -235,7 +251,7 @@ export async function runAgent(task) {
                 // ③ 限流 / 5xx / 网络抖动：退避后重试同一轮，不直接把任务判死
                 if (isTransientGenerateError(error) && transientRetries < MAX_TRANSIENT_RETRIES && !abortController?.signal?.aborted) {
                     transientRetries++;
-                    const waitMs = backoffMs(transientRetries - 1);
+                    const waitMs = retryWaitMs(error, transientRetries - 1, { cap: 10000 });
                     const reason = String(error?.message || error).slice(0, 120);
                     addLog('error', `生成请求临时失败（${reason}），${Math.round(waitMs / 1000)}s 后第 ${transientRetries}/${MAX_TRANSIENT_RETRIES} 次重试`);
                     appendTurn('assistant', `临时错误，${Math.round(waitMs / 1000)}s 后重试：${reason}`, 'error', '', { sessionId: session.id, flush: false, render: false });
@@ -244,6 +260,22 @@ export async function runAgent(task) {
                     continue;
                 }
                 throw error;
+            }
+            // 某些流式通道在 abort 后不是抛 AbortError，而是正常结束并返回已收到的前缀。
+            // 这里必须在解析工具调用/弹审批卡之前停下，避免用户点了停止仍继续执行工具。
+            if (abortController?.signal?.aborted) {
+                const visible = interruptedVisibleText(reply || streamText);
+                if (visible) {
+                    draft.finish(generated.streamed);
+                    draft.finalize({ keep: true, text: visible, reasoning: streamReasoning || generated.reasoning });
+                    finalText = visible;
+                    addLog('plan', '已停止：中断前的正文已保留');
+                } else {
+                    draft.cleanup();
+                    addLog('error', '已停止');
+                }
+                finished = true;
+                break;
             }
             if (continueRounds) {
                 addLog('plan', `已自动续写 ${continueRounds} 次，把断开的回复接完整（单次上限 ${settings.maxTokens} token）`);
@@ -420,7 +452,7 @@ export async function runAgent(task) {
             }
             if (abortController?.signal?.aborted) break;
         }
-        if (!finished && steps >= settings.maxSteps) {
+        if (!finished && !abortController?.signal?.aborted && steps >= settings.maxSteps) {
             addLog('error', `已达到最大步数 ${settings.maxSteps}，任务可能未完成`);
             appendTurn('assistant', `已达到最大步数 ${settings.maxSteps}，任务可能未完成`, 'error', '', { flush: false, render: false });
         }

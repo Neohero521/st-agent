@@ -1,9 +1,9 @@
 {
   "display_name": "ST Agent",
   "name": "st-agent",
-  "version": "1.62.1",
+  "version": "1.62.2",
   "author": "Neohero521",
-  "description": "**v1.62.1 Markdown 复查修复版**：会话恢复、桥接探测和聊天工具同步不再等待 Markdown 库；历史回放统一清理坏命名工具块与伪造结果；修正宿主 lib.js 回退路径，代码复制按钮样式完全限定在 Agent Markdown 容器内。npm test 43/43。",
+  "description": "**v1.62.2 DSH 对照加固版**：用户停止生成时保留可展示的中断正文并避免停止后继续弹审批或执行工具；限流重试支持 Retry-After / retry-after-ms / HTTP 日期并设置等待上限。npm test 46/46。",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",
