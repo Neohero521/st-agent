@@ -1778,3 +1778,107 @@ body.sta-lock {
 @media (prefers-reduced-motion: reduce) {
     .sta-md-live::after { animation: none; }
 }
+
+/* 旧版写卡残留清理 */
+.sta-residue {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sta-residue-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.sta-btn.danger {
+    color: #fff;
+    border-color: color-mix(in srgb, #d97757 70%, var(--sta-line));
+    background: linear-gradient(180deg, color-mix(in srgb, #d97757 82%, #2a1712), #9f4f38);
+}
+
+.sta-btn.danger:disabled {
+    opacity: .45;
+}
+
+.sta-residue-out {
+    padding: 9px 10px;
+    border: 1px solid var(--sta-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--sta-surface-2) 72%, transparent);
+    color: var(--sta-text-3);
+    font-size: 11px;
+    line-height: 1.55;
+}
+
+.sta-residue-list {
+    max-height: 260px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+    overscroll-behavior: contain;
+}
+
+.sta-residue-group-title {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 5px 2px;
+    color: var(--sta-gold-200);
+    background: var(--sta-surface-1);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.sta-residue-item {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding: 8px;
+    border: 1px solid var(--sta-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--sta-surface-2) 58%, transparent);
+    cursor: pointer;
+}
+
+.sta-residue-item input {
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--sta-gold-400);
+}
+
+.sta-residue-item-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.sta-residue-item-name {
+    color: var(--sta-text-1);
+    font-size: 12px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.sta-residue-item-detail {
+    color: var(--sta-text-4);
+    font-size: 10.5px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+    .sta-residue-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .sta-residue-list {
+        max-height: 220px;
+    }
+}

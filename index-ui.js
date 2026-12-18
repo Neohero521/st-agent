@@ -163,6 +163,16 @@ export function buildPanel() {
                         <input class="sta-register-tools" type="checkbox" />
                     </label>
                     <div class="sta-hint">模型：默认使用酒馆「API 连接」的当前配置。<br>通道：<span class="sta-bridge-state">检测中…</span></div>
+                    <div class="sta-group sta-residue">
+                        <div class="sta-group-title">旧版写卡残留清理</div>
+                        <div class="sta-hint">扫描当前角色开场白/描述、全局注入、预设提示词、正则、JSR 脚本和世界书。只自动勾选带旧版署名或 Agent 协议残片的项目，清理前下载 JSON 备份。</div>
+                        <div class="sta-residue-actions">
+                            <button type="button" class="sta-btn ghost sta-residue-scan">扫描残留</button>
+                            <button type="button" class="sta-btn danger sta-residue-clean" disabled>备份并清理勾选</button>
+                        </div>
+                        <div class="sta-residue-out">尚未扫描。不会根据“开场白 / MVU / EJS”等业务词猜测并删除你的原创数据。</div>
+                        <div class="sta-residue-list" hidden></div>
+                    </div>
                     <div class="sta-field sta-selfcheck-row">
                         <span>自检</span>
                         <button type="button" class="sta-btn ghost sta-selfcheck-btn">跑一次</button>

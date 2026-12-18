@@ -18,6 +18,7 @@ import { initSessions, flushSessions, getActiveSession, getSession, createSessio
 import { activeTools } from './tools.js';
 import { helperInfo } from './tools-control.js';
 import { initMarkdown } from './markdown.js';
+import { initResidueUI, scanResidue, cleanResidue, buildBackup } from './index-residue.js';
 
 /* ------------------------------ 初始化 ------------------------------ */
 
@@ -88,6 +89,11 @@ export function initialize() {
             list: () => getActiveSession(),
             create: title => createSession(title),
         },
+        residue: {
+            scan: scanResidue,
+            clean: cleanResidue,
+            backup: buildBackup,
+        },
     };
     // 默认不向酒馆原生聊天注册工具，并清理本扩展遗留的全局注入。
     try {
@@ -112,6 +118,7 @@ export function initialize() {
     try {
         populateProfiles();
         syncSettingsUI();
+        initResidueUI(currentView?.root || document);
     } catch (error) {
         console.error('[st-agent] 设置界面初始化失败，面板仍可使用：', error);
     }

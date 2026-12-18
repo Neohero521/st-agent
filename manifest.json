@@ -1,9 +1,9 @@
 {
   "display_name": "ST Agent",
   "name": "st-agent",
-  "version": "1.62.2",
+  "version": "1.63.0",
   "author": "Neohero521",
-  "description": "**v1.62.2 DSH 对照加固版**：用户停止生成时保留可展示的中断正文并避免停止后继续弹审批或执行工具；限流重试支持 Retry-After / retry-after-ms / HTTP 日期并设置等待上限。npm test 46/46。",
+  "description": "**v1.63.0 旧版写卡残留清理版**：设置页新增扫描与备份清理，覆盖角色开场白/描述、当前聊天楼层协议残片、旧注入槽、预设提示词、正则、JSR 脚本、世界书条目和旧触发器；未证明归属的内容仅列出，不按业务词盲删。npm test 55/55。",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",

@@ -10,6 +10,7 @@ import {
     dispatcherDefinition,
     shouldAttachChatTools,
 } from './chat-tools-pure.js';
+import { isOwnInjectKey } from './residue-pure.js';
 
 /* ------------------------------ 聊天内工具注册 ------------------------------
  * 只在用户显式打开「允许聊天模型调用 Agent 工具」时，注册 **一个** 总入口 `stagent`。
@@ -137,7 +138,7 @@ export function clearStaleInjectPrompts() {
     if (!prompts) return { ok: false, cleared: [] };
     const cleared = [];
     for (const key of Object.keys(prompts)) {
-        if (key === 'st-agent' || key.startsWith('st-agent:')) {
+        if (isOwnInjectKey(key)) {
             delete prompts[key];
             cleared.push(key);
         }
