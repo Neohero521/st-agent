@@ -825,15 +825,8 @@ export function renderSessionList() {
 
 /* ------------------------------ 渲染：历史回放 ------------------------------ */
 
-// 回放时把残余的 tool_call 剥掉。宽容度要跟 index-loop 的解析器对齐：
-// 模型写 name='x' 或 name=x 也要能剥，否则单引号写法会原样漏在结论里。
-const TOOL_CALL_RE = /<tool_call[^>]*>[^]*?<\/tool_call[^>]*>/gi;
-
-function stripToolCalls(text) {
-    let n = 0;
-    const body = String(text || '').replace(TOOL_CALL_RE, () => { n++; return ''; }).trim();
-    return { body, calls: n };
-}
+// 历史回放复用上下文层的协议清理：除标准 tool_call 外，还能处理坏命名调用和模型伪造结果。
+const TOOL_CALL_COUNT_RE = /<[A-Za-z_]{0,12}call\b[^>]*>[\s\S]*?<\/[A-Za-z_]{0,12}call\s*>/gi;
 
 /**
  * 回放一条工具动作。
@@ -956,7 +949,8 @@ export function renderSessionLog(session) {
                 }
             }
         } else {
-            const { body: stripped, calls } = stripToolCalls(m.content);
+            const calls = (String(m.content || '').match(TOOL_CALL_COUNT_RE) || []).length;
+            const stripped = stripToolMarkup(m.content);
             const text = stripped || `（调用了 ${calls} 个工具）`;
             if (m.kind === 'final') {
                 paintMarkdown(body, text);

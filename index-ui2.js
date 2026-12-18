@@ -3,7 +3,7 @@ import { MODULE, BRIDGE_ID, DEFAULT_SETTINGS, settings, abortController, running
 import { ctx, loadSettings, saveSettings, pingBridge, getProfiles, generateRawFn, getGenerateRaw, serializeHistory, rawGenerate } from './index-boot.js';
 import { typewrite, MODEL_FIELD, buildChatPayload, streamChatCompletion } from './index-stream.js';
 import { buildSystemPrompt } from './index-prompt.js';
-import { parseToolCalls, repairJson, buildCall, extractFinal, sumChars, compactHistory, stepGenerate } from './index-loop.js';
+import { parseToolCalls, repairJson, buildCall, extractFinal, stripToolMarkup, sumChars, compactHistory, stepGenerate } from './index-loop.js';
 import { HIGH_RISK_PATTERNS, RISK_META, riskOf, batchLines, executeTool, summarizeArgs, briefArgs } from './index-risk.js';
 import { runAgent } from './index-agent.js';
 import { html, buildPanel, bindPanel } from './index-ui.js';
@@ -223,7 +223,8 @@ export function addStreamingDraft() {
     let paintFrame = 0;
     const flushPaint = () => {
         paintFrame = 0;
-        paintMarkdown(body, pendingText);
+        // 流式阶段模型可能正在写未闭合的 tool_call；先剥协议块，避免把原始 JSON 当正文排版。
+        paintMarkdown(body, stripToolMarkup(pendingText));
     };
 
     const api = {

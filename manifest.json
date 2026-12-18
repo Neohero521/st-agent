@@ -1,9 +1,9 @@
 {
   "display_name": "ST Agent",
   "name": "st-agent",
-  "version": "1.62.0",
+  "version": "1.62.1",
   "author": "Neohero521",
-  "description": "**v1.62.0 Agent Markdown 渲染版**：流式回复、最终回复和历史会话自动渲染 Markdown，复用酒馆 Showdown/DOMPurify 消毒，支持代码块复制、表格、列表、引用和移动端横向滚动；普通聊天隔离、工具审批与桥接安全策略保持不变。npm test 43/43。",
+  "description": "**v1.62.1 Markdown 复查修复版**：会话恢复、桥接探测和聊天工具同步不再等待 Markdown 库；历史回放统一清理坏命名工具块与伪造结果；修正宿主 lib.js 回退路径，代码复制按钮样式完全限定在 Agent Markdown 容器内。npm test 43/43。",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",

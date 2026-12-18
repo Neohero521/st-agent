@@ -14,7 +14,7 @@ import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamin
 import { askPlan, askApprovalBatch, askApproval, askPlanReview, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { setSubSink, listSubs } from './index-sub.js';
 import { registerChatTools, clearStaleInjectPrompts, syncChatTools, purgeChatTools, chatToolState } from './index-tools.js';
-import { initSessions, flushSessions, getActiveSession, getSession, createSession, installSessionPersistence } from './index-sessions.js';
+import { initSessions, flushSessions, getActiveSession, getSession, createSession, installSessionPersistence, renderSessionLog } from './index-sessions.js';
 import { activeTools } from './tools.js';
 import { helperInfo } from './tools-control.js';
 import { initMarkdown } from './markdown.js';
@@ -115,17 +115,25 @@ export function initialize() {
     } catch (error) {
         console.error('[st-agent] 设置界面初始化失败，面板仍可使用：', error);
     }
-    // 先加载宿主 Markdown/消毒库，再回放历史，避免首屏先显示纯文本再重排。
-    initMarkdown().finally(() => {
-        try {
-            initSessions();
-            installSessionPersistence();
-            window.addEventListener('beforeunload', flushSessions);
-        } catch (error) {
-            console.error('[st-agent] 会话恢复失败，面板仍可使用：', error);
+    // 会话、桥接和聊天工具不能被可选的 Markdown 库加载阻塞。
+    try {
+        initSessions();
+        installSessionPersistence();
+        window.addEventListener('beforeunload', flushSessions);
+    } catch (error) {
+        console.error('[st-agent] 会话恢复失败，面板仍可使用：', error);
+    }
+    refreshBridgeState().then(() => syncChatTools());
+
+    // Markdown 就绪后，仅在没有运行中草稿时把当前历史从纯文本升级为排版视图；
+    // 运行中重绘会清掉流式草稿和审批卡，因此交给后续 setText/finalize 自然渲染。
+    initMarkdown().then(ready => {
+        if (!ready || running) return;
+        const session = getActiveSession();
+        if (session && currentView?.log?.dataset?.sessId === session.id) {
+            renderSessionLog(session);
         }
-        refreshBridgeState().then(() => syncChatTools());
-    });
+    }).catch(() => { /* 已在 markdown 模块内降级为纯文本 */ });
 
     // 打开扩展设置面板时同步
     const settingsHost = document.getElementById('extensions_settings');

@@ -1678,7 +1678,7 @@ body.sta-lock {
     overflow-wrap: normal;
 }
 
-.sta-code-copy {
+.sta-md .sta-md-copy {
     position: absolute;
     top: 7px;
     right: 7px;
@@ -1695,18 +1695,18 @@ body.sta-lock {
     transition: opacity .16s ease, color .16s ease, border-color .16s ease, background .16s ease;
 }
 
-.sta-md pre:hover .sta-code-copy,
-.sta-code-copy:focus-visible {
+.sta-md pre:hover .sta-md-copy,
+.sta-md .sta-md-copy:focus-visible {
     opacity: 1;
 }
 
-.sta-code-copy:hover {
+.sta-md .sta-md-copy:hover {
     color: var(--sta-gold-100);
     border-color: var(--sta-gold-400);
     background: var(--sta-gold-soft);
 }
 
-.sta-code-copy.is-copied {
+.sta-md .sta-md-copy.is-copied {
     opacity: 1;
     color: var(--sta-green);
     border-color: rgba(130, 214, 164, .35);
@@ -1748,11 +1748,6 @@ body.sta-lock {
     border-radius: var(--sta-r-sm);
 }
 
-.sta-md input[type="checkbox"] {
-    margin-right: 6px;
-    accent-color: var(--sta-gold-400);
-}
-
 .sta-log-meta {
     margin-top: 7px;
     color: var(--sta-text-4);
@@ -1774,7 +1769,7 @@ body.sta-lock {
 }
 
 @media (pointer: coarse) {
-    .sta-code-copy {
+    .sta-md .sta-md-copy {
         opacity: .82;
         min-height: 30px;
     }

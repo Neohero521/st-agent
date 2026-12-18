@@ -2,7 +2,7 @@
 
 运行在 SillyTavern 与 JS-Slash-Runner（酒馆助手）内部的通用 Agent 扩展。
 
-> 当前版本：**v1.62.0 · Minimal Agent Kernel**
+> 当前版本：**v1.62.1 · Minimal Agent Kernel**
 >
 > 本版本只保留 Agent 运行时和通用宿主操控通道。角色卡、世界书、预设、正则、脚本、变量、楼层、MVU/EJS 等专用写卡 CRUD 与生成/审计子系统已移除；需要操作这些宿主对象时，由 Agent 通过 `th.call`、`st.command` 或 `js.eval` 调用真实接口。
 

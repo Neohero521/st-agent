@@ -115,7 +115,7 @@ function enhanceDom(root) {
         if (pre.querySelector('.sta-code-copy')) return;
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'sta-code-copy';
+        button.className = 'sta-md-copy';
         button.textContent = '复制';
         button.addEventListener('click', event => {
             event.preventDefault();
