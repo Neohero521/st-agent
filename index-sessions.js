@@ -12,6 +12,7 @@ import { ctx, saveSettings } from './index-boot.js';
 import { stripToolMarkup } from './index-loop.js';
 import { estimateTokens, estimateMessage, contextBreakdown } from './index-usage.js';
 import { journalSave, journalMerge } from './index-persist.js';
+import { paintMarkdown } from './markdown.js';
 import {
     MODULE, settings, currentView, running,
     sessions, activeSessionId,
@@ -955,8 +956,13 @@ export function renderSessionLog(session) {
                 }
             }
         } else {
-            const { body: text, calls } = stripToolCalls(m.content);
-            body.textContent = text || `（调用了 ${calls} 个工具）`;
+            const { body: stripped, calls } = stripToolCalls(m.content);
+            const text = stripped || `（调用了 ${calls} 个工具）`;
+            if (m.kind === 'final') {
+                paintMarkdown(body, text);
+            } else {
+                body.textContent = text;
+            }
         }
 
         entry.append(head, body);

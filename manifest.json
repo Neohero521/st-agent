@@ -1,9 +1,9 @@
 {
   "display_name": "ST Agent",
   "name": "st-agent",
-  "version": "1.61.2",
+  "version": "1.62.0",
   "author": "Neohero521",
-  "description": "**v1.61.2 最小 Agent 内核修复版**：统一子任务生成出口与取消信号，子任务写授权按高危委派审批；st.command 支持 TavernHelper.triggerSlash 回退；修复 CommonJS 桥接插件在 type=module 下无法加载，并补齐桥接敏感文件规则。默认完全隔离，不向普通酒馆聊天注入工具或提示词。npm test 40/40。",
+  "description": "**v1.62.0 Agent Markdown 渲染版**：流式回复、最终回复和历史会话自动渲染 Markdown，复用酒馆 Showdown/DOMPurify 消毒，支持代码块复制、表格、列表、引用和移动端横向滚动；普通聊天隔离、工具审批与桥接安全策略保持不变。npm test 43/43。",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",

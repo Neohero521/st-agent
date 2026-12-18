@@ -17,6 +17,7 @@ import { registerChatTools, clearStaleInjectPrompts, syncChatTools, purgeChatToo
 import { initSessions, flushSessions, getActiveSession, getSession, createSession, installSessionPersistence } from './index-sessions.js';
 import { activeTools } from './tools.js';
 import { helperInfo } from './tools-control.js';
+import { initMarkdown } from './markdown.js';
 
 /* ------------------------------ 初始化 ------------------------------ */
 
@@ -109,19 +110,22 @@ export function initialize() {
     // 菜单入口优先于会话恢复/模型列表等非关键路径；旧会话数据异常不能让手机端打不开面板。
     buildMenuEntry();
     try {
-        initSessions();
-        installSessionPersistence();
-        window.addEventListener('beforeunload', flushSessions);
-    } catch (error) {
-        console.error('[st-agent] 会话恢复失败，面板仍可使用：', error);
-    }
-    try {
         populateProfiles();
         syncSettingsUI();
     } catch (error) {
         console.error('[st-agent] 设置界面初始化失败，面板仍可使用：', error);
     }
-    refreshBridgeState().then(() => syncChatTools());
+    // 先加载宿主 Markdown/消毒库，再回放历史，避免首屏先显示纯文本再重排。
+    initMarkdown().finally(() => {
+        try {
+            initSessions();
+            installSessionPersistence();
+            window.addEventListener('beforeunload', flushSessions);
+        } catch (error) {
+            console.error('[st-agent] 会话恢复失败，面板仍可使用：', error);
+        }
+        refreshBridgeState().then(() => syncChatTools());
+    });
 
     // 打开扩展设置面板时同步
     const settingsHost = document.getElementById('extensions_settings');

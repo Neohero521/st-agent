@@ -9,6 +9,7 @@ import { runAgent } from './index-agent.js';
 import { html, buildPanel, bindPanel } from './index-ui.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
+import { paintMarkdown } from './markdown.js';
 
 /** 用户是不是还贴着底部在看。贴底才自动滚——不然往上翻历史会被一直拽回来。 */
 function nearBottom(el) {
@@ -178,7 +179,17 @@ export function addLog(type, text, meta = '', state = '', level = 0) {
             entry.appendChild(tag);
         },
     };
-    if (meta) body.textContent = `${text}  ${meta}`;
+    if (type === 'final') {
+        paintMarkdown(body, text);
+        if (meta) {
+            const metaEl = document.createElement('div');
+            metaEl.className = 'sta-log-meta';
+            metaEl.textContent = meta;
+            body.appendChild(metaEl);
+        }
+    } else if (meta) {
+        body.textContent = `${text}  ${meta}`;
+    }
     // 第一条运行时日志出现时，移除空会话引导卡（回放走 renderSessionLog 重建，不经过这里）
     currentView.log?.querySelector('.sta-empty')?.remove();
     currentView.log.appendChild(entry);
@@ -208,11 +219,22 @@ export function addStreamingDraft() {
 
     const timer = setInterval(() => stickToBottom(), 200);
     let firstText = true;
+    let pendingText = '';
+    let paintFrame = 0;
+    const flushPaint = () => {
+        paintFrame = 0;
+        paintMarkdown(body, pendingText);
+    };
 
     const api = {
         setText(text) {
-            body.textContent = text;
-            body.appendChild(caret);
+            pendingText = String(text || '');
+            body.classList.add('sta-md-live');
+            if (!paintFrame && typeof requestAnimationFrame === 'function') {
+                paintFrame = requestAnimationFrame(flushPaint);
+            } else if (!paintFrame) {
+                paintMarkdown(body, pendingText);
+            }
             // 正文首字到达：思考行折叠，目光让给正文
             if (firstText && text) {
                 firstText = false;
@@ -251,9 +273,12 @@ export function addStreamingDraft() {
          */
         finalize({ keep = false, text = '', reasoning = '' } = {}) {
             clearInterval(timer);
+            if (paintFrame) cancelAnimationFrame(paintFrame);
+            paintFrame = 0;
+            body.classList.remove('sta-md-live');
             caret.remove();
             if (keep) {
-                body.textContent = text;
+                paintMarkdown(body, text);
                 // 没有思考内容就整块摘掉：留着空的 details 会在卡片里撑出一段空白
                 if (!reasoningBox.hidden && reasoning) {
                     reasoningBox.open = false;
@@ -278,6 +303,8 @@ export function addStreamingDraft() {
         },
         cleanup() {
             clearInterval(timer);
+            if (paintFrame) cancelAnimationFrame(paintFrame);
+            body.classList.remove('sta-md-live');
             caret.remove();
             el.remove();
         },
