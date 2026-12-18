@@ -8,8 +8,8 @@ import { settings, uiHooks } from './index-state.js';
  * 用户 Approve 才离开计划阶段，Keep planning 则带着反馈退回继续改。状态可回放、压缩后仍在。
  *
  * 这里的差别只有一条，是故意反过来的：DSH 明确写着「引导而非强制」，plan 模式不拦任何工具；
- * 而我们这套是手机端、模型能力参差，软引导经常变成「嘴上说先规划、手已经在写卡」。
- * 所以加了硬门：一旦这份计划还没批准，写类工具直接被挡回来，只读工具照常放行。
+ * 对手机端和较小模型，仅靠提示词约束容易在计划批准前执行高危操作，
+ * 因此增加硬门：计划未批准时阻断高危/写入工具，只读工具照常放行。
  * 计划本身仍然是软引导（不阻止读、不阻止探索），只是「动手」这一下要过关。
  *
  * 存在会话上（session.plan），跟 todo / goal 同级：切会话就是另一份计划，刷新/重开会话还在。
@@ -17,8 +17,8 @@ import { settings, uiHooks } from './index-state.js';
 
 export const PLAN_POLICY = [
     '你在计划模式里。先把要改什么、按什么顺序改、每步怎么验收想清楚，写成一份可评审的计划，',
-    '交给用户批准后再动手。这一段允许只读探索（char.get / world.get / script.list / chat.recent 这类），',
-    '但不允许写盘：写类工具会被门挡回来，直到计划被批准。',
+    '交给用户批准后再动手。这一段允许只读探索（runtime.info / th.api / session.peek 等），',
+    '但不允许执行高危或写入操作：对应工具会被门挡回来，直到计划被批准。',
 ].join('\n');
 
 /** 这些工具是「计划本身的入口」，不受门限制，否则计划永远批不出来 */
@@ -107,6 +107,6 @@ export function planGate(name, level) {
         ok: false,
         blocked: true,
         error: `计划还没批准（${STATUS_LABEL[p.status] || p.status}）：${p.title || '(未命名计划)'}。`
-            + '先 plan.write 把计划写完、plan.submit 交给用户批；只读工具（char.get / world.get / script.list 等）不受限制。',
+            + '先 plan.write 把计划写完、plan.submit 交给用户批；只读工具（runtime.info / th.api / session.peek 等）不受限制。',
     };
 }

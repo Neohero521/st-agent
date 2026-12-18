@@ -76,10 +76,13 @@ export function toolDomains(allNames) {
 }
 
 /**
- * 未知工具的完整纠错提示。
- * 已删除的域（如 mvu/ejs/fe/card）明确告知不存在，避免模型按旧文档反复编造。
+ * 旧版本专用工具域已在 v1.61 移除；这里只做迁移指路，避免模型按历史文档反复编造。
  */
-const REMOVED_DOMAINS = new Set(['mvu', 'ejs', 'fe', 'wc']);
+const LEGACY_DOMAINS = new Set([
+    'mvu', 'ejs', 'fe', 'wc', 'card', 'char', 'character', 'world', 'entry',
+    'regex', 'script', 'preset', 'persona', 'var', 'msg', 'message', 'chat',
+    'inject', 'gen', 'ops', 'book', 'lore',
+]);
 
 export function unknownToolHint(name, allNames) {
     const target = String(name || '').trim();
@@ -87,8 +90,8 @@ export function unknownToolHint(name, allNames) {
     const suggestions = suggestTools(target, allNames);
     const domains = toolDomains(allNames).slice(0, 24).join('、');
     const lines = [`未知工具：${target}。本次没有执行任何操作。`];
-    if (REMOVED_DOMAINS.has(domain.toLowerCase())) {
-        lines.push(`「${domain}.*」属于已移除的写卡模板/审计子系统，当前版本不再提供，不要继续调用或编造同族工具名。`);
+    if (LEGACY_DOMAINS.has(domain.toLowerCase())) {
+        lines.push(`「${domain}.*」专用工具已移除；当前版本只保留 Agent 运行时与通用宿主通道。需要操作酒馆或酒馆助手时，先 th.api 查方法，再用 th.call；STscript 用 st.command，一次性页面逻辑用 js.eval。`);
     }
     if (suggestions.length) {
         lines.push(`名称最接近的可用工具：${suggestions.join('、')}。若参数不确定，先用只读工具或 th.api 查能力，不要猜工具名。`);

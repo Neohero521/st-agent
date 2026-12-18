@@ -9,8 +9,7 @@ import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
-import { toolByName, toolsPrompt, activeTools } from './tools.js';
-import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
+import { toolByName } from './tools.js';
 import { sumChars, compactHistory as compactHistoryImpl } from './index-history-pure.js';
 
 export { sumChars } from './index-history-pure.js';
@@ -53,7 +52,7 @@ function pickName(attrs) {
             k = low.indexOf('name', k + 4);
         }
     }
-    // 无引号：name=world.list
+    // 无引号属性：name=tool.name
     let k = low.indexOf('name');
     while (k >= 0) {
         const before = k === 0 ? ' ' : low[k - 1];
@@ -120,7 +119,7 @@ function scanCallBlocks(src) {
         if (headEnd < 0) break;
         const attrs = src.slice(open.start + open.len, headEnd - 1);
         let close = findCloseCall(src, headEnd);
-        // 正文里本身就可能写着 </tool_call>（写卡器脚本 / 正则内容常带这个串），
+        // 正文或代码参数里可能出现 </tool_call> 字符串，不能只靠第一次出现截断，
         // 那样会提前闭合、把参数 JSON 断在半路。若按这个闭合点切出来的 JSON 是不完整的，
         // 就继续往后找闭合，最多试 4 个；真找不到完整的还能退回"未闭合"分支。
         for (let tries = 0; close && tries < 4; tries++) {
@@ -170,7 +169,7 @@ export function stripToolMarkup(text) {
 
 /**
  * 另一套工具调用语法：DeepSeek 系后端（以及部分 OpenAI 兼容网关）会把 tool_calls
- * 序列化成 DSML —— <|DSML|`invoke name="char.get"> … <|DSML|`parameter name="k">v …
+ * 序列化成 DSML 风格的工具调用文本。
  * 不认这套写法时，整段调用会被当成正文原样摆出来，表现就是"输出停在这里不动了"。
  */
 function parseDsml(src) {
@@ -258,7 +257,7 @@ export function parseToolCalls(text) {
         if (!obj) continue;
         const name = obj.tool || obj.name;
         const args = obj.args || obj.arguments || obj.parameters || {};
-        if (name && (toolByName(name) || advToolByName(name))) calls.push({ name, args, raw: '```' + fenced[i] + '```' });
+        if (name && toolByName(name)) calls.push({ name, args, raw: '```' + fenced[i] + '```' });
     }
     return calls;
 }

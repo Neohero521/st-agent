@@ -32,6 +32,3 @@ export async function fetchWithTimeout(url, options = {}, ms = NET_TIMEOUT_MS) {
         clearTimeout(timer);
     }
 }
-
-// v1.45：写卡器 3.1.63 规范纯函数（零 ST 依赖），统一从这里 re-export，保持旧 import 路径兼容。
-export { parseResponseText, postJson, getJson } from './adv-lib-spec-pure.js';

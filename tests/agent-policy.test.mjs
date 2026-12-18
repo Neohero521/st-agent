@@ -14,8 +14,8 @@ import {
 } from '../index-agent-policy.js';
 
 const NAMES = [
-    'char.list', 'char.get', 'char.edit', 'world.list', 'world.get',
-    'regex.list', 'regex.upsert', 'script.list', 'script.upsert', 'th.call', 'st.probe',
+    'runtime.info', 'th.api', 'th.call', 'st.command', 'js.eval',
+    'plan.write', 'todo.write', 'session.list', 'spill.read',
 ];
 
 test('levenshtein 基础距离', () => {
@@ -31,10 +31,9 @@ test('toolDomain 取第一个点之前', () => {
 });
 
 test('suggestTools：拼写错误优先推荐同域工具', () => {
-    const r = suggestTools('char.lsit', NAMES);
-    assert.ok(r.includes('char.list'));
-    // 前几个候选都应来自 char 域，而不是跨域的 world/regex
-    assert.ok(r.slice(0, 3).every(n => n.startsWith('char.')));
+    const r = suggestTools('th.cal', NAMES);
+    assert.ok(r.includes('th.call'));
+    assert.ok(r.slice(0, 3).every(n => n.startsWith('th.')));
 });
 
 test('suggestTools：完全无关的名字不硬塞候选', () => {
@@ -50,21 +49,20 @@ test('suggestTools：限制数量且不重复', () => {
 
 test('toolDomains 按数量降序', () => {
     const d = toolDomains(NAMES);
-    assert.match(d[0], /^(char|world|regex|script)\(\d+\)$/);
-    assert.ok(d.includes('th(1)'));
+    assert.match(d[0], /^(th|session)\(\d+\)$/);
+    assert.ok(d.includes('runtime(1)'));
 });
 
-test('unknownToolHint：已删除的 mvu 域明确告知不存在且不推荐同族', () => {
-    const hint = unknownToolHint('mvu.build', NAMES);
-    assert.match(hint, /已移除/);
-    assert.match(hint, /mvu/);
-    // 不应把 mvu.* 当候选返回
-    assert.doesNotMatch(hint, /最接近的可用工具：mvu/);
+test('unknownToolHint：旧专用域明确改走通用通道', () => {
+    const hint = unknownToolHint('char.update', NAMES);
+    assert.match(hint, /专用工具已移除/);
+    assert.match(hint, /th\.call/);
+    assert.doesNotMatch(hint, /最接近的可用工具：char/);
 });
 
 test('unknownToolHint：拼写错误给候选', () => {
-    const hint = unknownToolHint('regex.upser', NAMES);
-    assert.match(hint, /regex\.upsert/);
+    const hint = unknownToolHint('th.cal', NAMES);
+    assert.match(hint, /th\.call/);
 });
 
 test('unknownToolHint：无候选时给 th.call / st.command 兜底通道', () => {

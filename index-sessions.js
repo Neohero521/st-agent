@@ -1,10 +1,9 @@
 /**
  * 会话层：多会话存储 + 列表 UI + 历史回放
  *
- * 设计要点（借鉴写卡器 v329.59 的存储经验）：
- *  1. 只持久化「对话事实」（任务 / 最终结论 / 操作摘要），不存 system，不存 tool_result。
- *     system 每轮由 buildSystemPrompt() 重建（含当前卡、世界书、工具清单），存下来换卡就会错。
- *  2. 判定「有没有历史 / 上次是什么」一律查持久化数组，不查内存标志——写卡器 v319.9 踩过这个坑。
+ * 设计要点：
+ *  1. 只持久化对话事实，不存 system 和完整 tool_result；system 每轮重建。
+ *  2. 历史状态以持久化数组为准，不依赖易失的内存标志。
  *  3. 容量有二道闸：会话数上限 + 总字符预算。超预算先压缩最旧会话，不静默丢。
  *  4. 存储走 extension_settings（settings.sessions），由酒馆 saveSettingsDebounced 落盘。
  */
@@ -296,7 +295,7 @@ export const COMPACT_INSTRUCTION = `你现在是本会话的压缩引擎。把�
 - 用户最初的目标，以及中途如何变化；措辞关键处原样引用
 
 ## 关键技术概念
-- 涉及的框架、规范、接口与约定（酒馆宏 / 世界书 / MVU 变量 / 正则 / 脚本 等）
+- 涉及的 SillyTavern、JS-Slash-Runner、STscript、TavernHelper 接口与约定
 
 ## 文件与代码
 - 精确路径：为什么重要、改了什么关键片段
@@ -891,16 +890,16 @@ export function renderSessionLog(session) {
         empty.className = 'sta-empty';
         empty.innerHTML = `
             <div class="sta-empty-hero" aria-hidden="true"></div>
-            <div class="sta-empty-eyebrow">ST Agent · 酒馆操控台</div>
-            <div class="sta-empty-title">用对话操控酒馆</div>
-            <div class="sta-empty-desc">角色卡、世界书、聊天楼层、预设、正则、酒馆助手脚本与变量，都可以直接读写和执行。高危操作先经你确认。</div>
+            <div class="sta-empty-eyebrow">ST Agent · Runtime Console</div>
+            <div class="sta-empty-title">用 Agent 操控酒馆运行时</div>
+            <div class="sta-empty-desc">通过 TavernHelper、STscript、页面 JavaScript 和可选主机桥接完成通用操作；高危调用必须经你确认。</div>
             <div class="sta-empty-chips">
-                <button type="button" class="sta-empty-chip" data-prompt="先探测当前酒馆与酒馆助手版本、可用通道和脚本总闸，给出能力与风险清单，不要写入。">环境自检</button>
-                <button type="button" class="sta-empty-chip" data-prompt="列出当前角色卡绑定的世界书、卡内正则和酒馆助手脚本，先只读汇总。">盘点当前卡</button>
-                <button type="button" class="sta-empty-chip" data-prompt="检查是否有全局正则、全局注入或全局世界书可能影响所有角色卡，只报告，不修改。">污染排查</button>
-                <button type="button" class="sta-empty-chip" data-prompt="检查 ST Agent 插件版本、已注册工具数量、会话存储与酒馆扩展加载路径，输出自检结论。">插件自检</button>
+                <button type="button" class="sta-empty-chip" data-prompt="调用 runtime.info，汇总当前 SillyTavern、JS-Slash-Runner、桥接和聊天上下文状态，不要执行修改。">环境探测</button>
+                <button type="button" class="sta-empty-chip" data-prompt="调用 th.api 列出 TavernHelper 可用方法，并按聊天、变量、事件、生成、斜杠命令分类汇总。">浏览 JSR API</button>
+                <button type="button" class="sta-empty-chip" data-prompt="检查当前 Agent 会话、任务清单、计划和上下文占用，给出简短状态报告。">会话状态</button>
+                <button type="button" class="sta-empty-chip" data-prompt="说明你可以通过 th.call、st.command、js.eval 和桥接工具做什么，并列出安全边界。">能力说明</button>
             </div>
-            <div class="sta-empty-foot">SillyTavern · JS-Slash-Runner · 世界书 · 正则 · 脚本</div>`;
+            <div class="sta-empty-foot">SillyTavern · JS-Slash-Runner · STscript · TavernHelper</div>`;
         view.log.appendChild(empty);
         empty.querySelectorAll('.sta-empty-chip').forEach(btn => {
             btn.addEventListener('click', () => {

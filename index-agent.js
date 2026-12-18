@@ -9,7 +9,7 @@ import { resetRepeat, noteRepeat, toolTimeoutMs, withTimeout } from './index-gua
 import { goalShouldContinue, noteGoalRound, getGoal } from './index-goal.js';
 import { planStatusLine } from './index-plan.js';
 import { teamBrief } from './index-team.js';
-import { HIGH_RISK_PATTERNS, RISK_META, riskOf, batchLines, executeTool, summarizeArgs, briefArgs, takeRefreshNote } from './index-risk.js';
+import { HIGH_RISK_PATTERNS, RISK_META, riskOf, batchLines, executeTool, summarizeArgs, briefArgs } from './index-risk.js';
 import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
@@ -39,7 +39,7 @@ function toolMeta(ok, brief, level, payload) {
  */
 function taskStateBlock(session, startedAt = Date.now()) {
     const lines = [];
-    // 时间：写卡场景里日期一致性、日志时间、"现在几点"都靠它，不能让模型自己猜
+    // 时间上下文：避免模型猜测当前日期和日志时间
     const now = new Date();
     let stamp;
     try {
@@ -113,7 +113,7 @@ export async function runAgent(task) {
     const view = currentView;
 
     // —— 续接：接着当前会话的历史往下走，而不是每次从零开 ——
-    // system 每轮重建（含当前卡 / 世界书 / 工具清单），历史只取对话事实
+    // system 每轮重建，历史只保留 Agent 会话事实
     const session = ensureActiveSession();
 
     // 开跑前只在「log 不属于当前会话」时重放（刚刷新过页面 / 刚切换过会话）。
@@ -397,8 +397,7 @@ export async function runAgent(task) {
                     payload = error && error.code === 'TOOL_TIMEOUT' ? error.message : `执行失败：${error.message}`;
                 }
                 entry.setResult(payload, ok);
-                entry.setRefresh(takeRefreshNote());
-                // 动作摘要带上关键参数：刷新后光看"char.create"不知道建了哪张卡
+                // 动作摘要带上关键参数
                 const briefRaw = String(briefArgs(call.name, call.args) || '').replace(/[ \t\r\n]+/g, ' ').trim();
                 const briefUsable = briefRaw && briefRaw !== '{}' && briefRaw !== '[]' && briefRaw !== '无参数';
                 const briefCut = briefUsable ? `(${briefRaw.slice(0, 40)})` : '';

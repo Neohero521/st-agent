@@ -99,7 +99,7 @@ export function buildChatPayload(chatMessages) {
 
 /**
  * 用 ST 自己的 ChatCompletionService 直接发流式请求。
- * 好处：完全是自定义 messages（Agent 的 system + 工具回执），不掺角色卡 / 世界书 / 生成预设。
+ * 好处：使用 Agent 自己的 messages（system + 工具回执），不经过酒馆聊天预设编排。
  * 返回 { text, reasoning, streamed }。若服务端不支持流式，会返回一次性结果（streamed=false）。
  */
 export async function streamChatCompletion(list, { onText, onReasoning, signal } = {}) {

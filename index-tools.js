@@ -2,17 +2,13 @@ import { getContext } from '../../../extensions.js';
 import { settings } from './index-state.js';
 import { executeTool } from './index-risk.js';
 import { activeTools } from './tools.js';
-import { ADV_TOOLS } from './adv-tools.js';
 import { CHAT_TOOL_DISPATCHER, chatToolNamesToPurge, dispatcherDefinition, shouldAttachChatTools } from './chat-tools-pure.js';
 
 /* ------------------------------ 聊天内工具注册 ------------------------------
  * 只在用户显式打开「允许聊天模型调用 Agent 工具」时，注册 **一个** 总入口 `stagent`。
  *
- * 为什么不再批量注册：ST 的 ToolManager 会把每个注册过的工具定义塞进每一次
- * chat completion 请求（openai.js: registerFunctionToolsOpenAI → data.tools）。
- * 旧的 244 个工具全注册 = 正常角色卡聊天每轮都背上几百 KB 工具说明，
- * 表现就是「聊天变得不对劲、动不动输出工具调用」。现在最多 1 个，
- * 且 shouldRegister 每次请求都会回调，关掉开关立刻不再附着。
+ * 默认不注册；即使用户手动开启，也只注册一个总入口。
+ * shouldRegister 每次请求都会回调，关闭开关后立即不再附着。
  */
 
 function currentContext() {
@@ -37,7 +33,7 @@ function registeredToolNames(c) {
 export function purgeChatTools() {
     const c = currentContext();
     if (!c || typeof c.unregisterFunctionTool !== 'function') return { ok: false, removed: [] };
-    const names = [...activeTools(), ...ADV_TOOLS].map(t => t.name);
+    const names = activeTools().map(t => t.name);
     const targets = chatToolNamesToPurge(registeredToolNames(c), names);
     const removed = [];
     for (const name of targets) {
@@ -51,7 +47,7 @@ export function purgeChatTools() {
 
 /** 总入口本体：{ tool, args } → executeTool → JSON 文本。 */
 function buildDispatcher() {
-    const def = dispatcherDefinition({ toolCount: activeTools().length + ADV_TOOLS.length });
+    const def = dispatcherDefinition({ toolCount: activeTools().length });
     return {
         name: def.name,
         displayName: def.displayName,
@@ -59,8 +55,8 @@ function buildDispatcher() {
         parameters: {
             type: 'object',
             properties: {
-                tool: { type: 'string', description: '工具名，例如 char.get、world.get、entry.upsert、script.upsert' },
-                args: { type: 'string', description: '该工具参数的 JSON 字符串，例如 {"name":"某角色卡"}；无参数传 {}' },
+                tool: { type: 'string', description: '工具名，例如 runtime.info、th.call、st.command、js.eval' },
+                args: { type: 'string', description: '该工具参数的 JSON 字符串，例如 {"query":"variable"}；无参数传 {}' },
             },
             required: ['tool'],
         },
@@ -69,7 +65,7 @@ function buildDispatcher() {
         stealth: true,
         action: async payload => {
             const rawTool = String(payload?.tool || '').trim();
-            if (!rawTool) return '错误：缺少 tool 参数（要调用的工具名，如 char.get）';
+            if (!rawTool) return '错误：缺少 tool 参数（要调用的工具名，如 runtime.info 或 th.call）';
             let args = payload?.args ?? {};
             if (typeof args === 'string') {
                 const text = args.trim();
@@ -78,7 +74,7 @@ function buildDispatcher() {
                     try {
                         args = JSON.parse(text);
                     } catch (error) {
-                        return `错误：args 不是合法 JSON（${error.message}）。要传 JSON 对象字符串，例如 {"name":"某角色卡"}；无参数传 {}`;
+                        return `错误：args 不是合法 JSON（${error.message}）。要传 JSON 对象字符串，例如 {"query":"variable"}；无参数传 {}`;
                     }
                 }
             }

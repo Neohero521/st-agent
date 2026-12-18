@@ -309,13 +309,13 @@ function readText(p, offset, limit) {
     if (st.isDirectory()) throw new Error('目标是一个目录，请用 fs.list');
     const maxBytes = getConfig().maxReadBytes;
     if (st.size > maxBytes) throw new Error(`文件过大（${st.size} 字节），超过读取上限 ${maxBytes}`);
-    // 二进制检测（PNG 角色卡、图片等）
+    // 二进制检测（图片、压缩包、数据库等）
     const probe = Buffer.alloc(Math.min(st.size, 1024));
     const fd = fs.openSync(abs, 'r');
     try { fs.readSync(fd, probe, 0, probe.length, 0); } finally { fs.closeSync(fd); }
     if (probe.includes(0)) {
         const ext = path.extname(abs).toLowerCase();
-        throw new Error(`这是二进制文件（${ext || '未知类型'}，${st.size} 字节），不能用 fs.read 读取。角色卡 PNG 请改用 st.* 工具，或先用 fs.copy 备份。`);
+        throw new Error(`这是二进制文件（${ext || '未知类型'}，${st.size} 字节），不能用 fs.read 读取；可先用 fs.copy 备份或交给对应宿主接口处理。`);
     }
     const raw = fs.readFileSync(abs, 'utf8');
     const lines = raw.split(/\r?\n/);

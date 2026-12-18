@@ -32,17 +32,17 @@ export const TOOLS = [
         name: 'sub.spawn',
         kind: 'write',
         desc: '把一件事单独交给一个子任务去做，子任务看不到当前对话、有自己的上下文，做完把结论交回来。'
-            + '适合：independent 的调研/核对/批量读取（「把这 5 个文件里的字段捞出来」「核这张卡 MVU 八条齐不齐」）；'
-            + '不适合：要跟用户来回确认的事、需要主对话上下文才能判断的事（子任务只能看到你写的 task）。'
-            + '默认 wait=true 当场返回结论（手机端最稳）；wait=false 只返回 started subagent <name>，之后用 sub.result 取。'
-            + '默认子任务只读（allowWrite=false）：允许它写卡/写世界书要显式传 allowWrite=true —— 那次调用本身会走批准，等于一次性授权这类写活。'
+            + '适合独立的环境探查、API 盘点、日志归纳和批量只读分析；'
+            + '不适合需要与用户来回确认、或依赖主对话完整上下文的事（子任务只能看到你写的 task）。'
+            + '默认 wait=true 当场返回结论；wait=false 只返回 started subagent <name>，之后用 sub.result 取。'
+            + '默认子任务只读（allowWrite=false）：允许它执行写入或高危工具需显式传 allowWrite=true，且仍受审批策略约束。'
             + `同时最多 ${SUB_LIMITS.MAX_RUNNING} 个子任务，子任务不能再派子任务。`,
         params: {
             description: 'string 3-5 个词说清要干什么（给人看，进日志）',
             task: 'string 完整指令：目标、范围、验收标准、已知约束。子任务看不到主对话，缺什么就写什么',
             name: 'string 可选，子任务名（父级用它对账），默认 agent-1、agent-2…；不能叫 lead',
             wait: 'boolean 可选，默认 true：等它跑完再返回结论；false 则立即返回 started',
-            allowWrite: 'boolean 可选，默认 false：子任务是否允许写酒馆（写卡/世界书/脚本/正则）',
+            allowWrite: 'boolean 可选，默认 false：子任务是否允许执行写入/高危工具',
         },
         run: async a => {
             const parent = uiHooks.getSession ? uiHooks.getSession() : null;

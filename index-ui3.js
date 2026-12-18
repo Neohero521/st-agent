@@ -21,7 +21,7 @@ function bindAbort(signal, onAbort) {
 
 /**
  * 计划卡：模型给了 <plan> 且本轮要写东西时，先把计划和待执行清单摆出来，
- * 用户点「按此执行」才真的往下走（写卡器 plan-mode 的同款语义：未批准不落盘）。
+ * 用户确认后才继续执行高危操作。
  */
 export function askPlan(planText, calls, signal) {
     return new Promise(resolve => {
@@ -318,10 +318,8 @@ export function syncSettingsUI() {
     });
     if (currentView.policy) currentView.policy.value = settings.approval;
     if (currentView.streamMode) currentView.streamMode.value = settings.streamMode;
-    if (currentView.usePreset) currentView.usePreset.checked = settings.usePreset !== false;
     if (currentView.chatContext) currentView.chatContext.checked = settings.chatContext !== false;
     if (currentView.chatTurns) currentView.chatTurns.value = Number(settings.chatContextTurns) || 8;
-    if (currentView.presetLimit) currentView.presetLimit.value = Number(settings.presetCharLimit) || 0;
     if (currentView.planMode) currentView.planMode.checked = !!settings.planMode;
     if (currentView.batchConfirm) currentView.batchConfirm.checked = !!settings.batchConfirm;
     if (currentView.regTools) currentView.regTools.checked = !!settings.registerChatTools;

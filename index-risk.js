@@ -8,36 +8,19 @@ import { html, buildPanel, bindPanel } from './index-ui.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
-import { toolByName, toolsPrompt, activeTools } from './tools.js';
-import { refreshAfterWrite } from './index-sync.js';
+import { toolByName, activeTools } from './tools.js';
 import { planGate } from './index-plan.js';
-import { ADV_TOOLS, advToolByName, advToolsPrompt, helperInfo } from './adv-tools.js';
 import { unknownToolHint } from './index-agent-policy.js';
-
-/* ------------------------------ 写后刷新回执 ------------------------------ */
-// 界面上"这步到底同步了没有"要能给用户看到：手机端最常问的就是"为什么我还要刷新一遍"。
-let lastRefreshNote = [];
-export function takeRefreshNote() {
-    const v = lastRefreshNote;
-    lastRefreshNote = [];
-    return Array.isArray(v) ? v : [];
-}
 
 /* ------------------------------ 风险分级 ------------------------------ */
 
 // 风险 3 = 高危（删除 / 整本覆盖 / 改设置 / 执行命令），2 = 写入，1 = 只读
 export const HIGH_RISK_PATTERNS = [
-    /\.delete$/,
-    /\.deleteEntry$/,
-    /\.deleteMessage$/,
-    /^world\.save$/,
-    /^setting\.set$/,
-    /^fs\.(write|edit|copy)$/,
-    /^exec$/,
-    /^ops\.undo$/,
-    /^extension\.(install|delete)$/,
-    /^preset\.(delete|save)$/,
+    /^th\.call$/,
+    /^js\.eval$/,
     /^st\.command$/,
+    /^exec$/,
+    /^fs\.(write|edit|copy)$/,
 ];
 
 export const RISK_META = {
@@ -47,19 +30,9 @@ export const RISK_META = {
 };
 
 export function riskOf(call) {
-    const tool = toolByName(call.name) || advToolByName(call.name);
+    const tool = toolByName(call.name);
     let level = tool?.kind === 'dangerous' || tool?.kind === 'exec' ? 3 : tool?.kind === 'write' ? 2 : 1;
     if (HIGH_RISK_PATTERNS.some(re => re.test(call.name))) level = 3;
-    // ops.apply 是批量器：风险取决于里面装了什么
-    if (call.name === 'ops.apply') {
-        const ops = Array.isArray(call.args?.ops) ? call.args.ops : [];
-        if (ops.length > 8) level = 3;
-        const riskyInner = ops.some(op => {
-            const inner = String(op?.tool || op?.name || '');
-            return HIGH_RISK_PATTERNS.some(re => re.test(inner));
-        });
-        if (riskyInner) level = 3;
-    }
     return level;
 }
 
@@ -101,10 +74,9 @@ function circuitBreaker(name, args) {
 }
 
 export async function executeTool(call) {
-    const tool = toolByName(call.name) || advToolByName(call.name);
+    const tool = toolByName(call.name);
     if (!tool) {
-        const allNames = [...activeTools(), ...(Array.isArray(ADV_TOOLS) ? ADV_TOOLS : [])]
-            .map(t => t && t.name).filter(Boolean);
+        const allNames = activeTools().map(t => t && t.name).filter(Boolean);
         throw new Error(unknownToolHint(call.name, allNames));
     }
     if (call.parseError) throw new Error(`参数不是合法 JSON：${call.parseError}`);
@@ -121,17 +93,7 @@ export async function executeTool(call) {
         console.warn('[st-agent] 计划门异常（放行）：', e && e.message);
     }
 
-    const result = await tool.run(call.args || {});
-
-    // 写类工具：执行完立刻把酒馆 UI 同步过来，用户不用手动刷新页面
-    try {
-        lastRefreshNote = await refreshAfterWrite(call.name, riskOf(call));
-    } catch (error) {
-        lastRefreshNote = [];
-        console.warn('[st-agent] 写后刷新异常：', error && error.message);
-    }
-
-    return result;
+    return await tool.run(call.args || {});
 }
 
 export function summarizeArgs(args) {

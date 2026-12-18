@@ -36,7 +36,7 @@ export const TOOLS = [
                 plan: summarize(plan),
                 body: plan?.body || '',
                 statusLine: planStatusLine(),
-                gate: planGate('char.edit', 2) ? '写类工具当前被挡（计划未批准）' : '写类工具放行',
+                gate: planGate('th.call', 3) ? '高危操作当前被挡（计划未批准）' : '操作门放行',
                 hint: plan?.body ? '要改就整份重写（plan.write），不要只补一句。' : '还没写计划。先 plan.write。',
             };
         },

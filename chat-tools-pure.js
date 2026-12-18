@@ -1,10 +1,8 @@
 /**
  * 聊天内工具注册的纯逻辑（可脱离酒馆单测）。
  *
- * 背景：ST 的 ToolManager 会把**每个注册过的工具定义**塞进每一次 chat completion 请求
- * （openai.js → registerFunctionToolsOpenAI → data.tools）。旧版把 244 个工具全注册进去，
- * 只要预设勾了「函数调用」，正常角色卡聊天每一轮都会带上几百 KB 的中文工具说明：
- * token 暴涨、模型开始输出工具调用而不是正文。这是「装了插件以后聊天不对劲」的主因。
+ * 背景：ST 的 ToolManager 会把每个已注册工具定义塞进 chat completion 请求。
+ * 因此默认不向酒馆原生聊天注册 Agent 工具，避免普通聊天 token 膨胀或模型误调工具。
  *
  * 现在的策略：
  *   1. 只注册 **一个** 总入口 `stagent`，参数是 {tool, args}，244 个工具靠它转发；
@@ -48,9 +46,9 @@ export function dispatcherDefinition({ toolCount = 0 } = {}) {
         name: CHAT_TOOL_DISPATCHER,
         displayName: '[Agent] ST Agent 工具',
         description: [
-            'ST Agent 扩展的统一入口：调用它来读/改酒馆里的数据（角色卡、世界书、聊天楼层、正则、预设、酒馆助手脚本）。',
-            '参数 tool 传工具名（如 char.get / world.get / entry.upsert / script.upsert / regex.upsert / msg.set），args 传该工具参数的 JSON 字符串。',
-            '只在用户明确要求改动酒馆内容时调用；正常角色扮演、剧情对话一律不要调用本工具，也不要提到本工具。',
+            'ST Agent 的统一工具入口：用于运行 Agent 任务、查询会话状态，或经批准调用 TavernHelper、STscript、页面 JS 与桥接能力。',
+            '参数 tool 传工具名（如 runtime.info / th.api / th.call / st.command / js.eval），args 传该工具参数的 JSON 字符串。',
+            '只在用户明确要求执行 Agent 操作时调用；正常角色扮演、普通剧情对话不要调用本工具，也不要提到本工具。',
             toolCount ? `可用工具 ${toolCount} 个，完整清单见扩展面板。` : '',
         ].filter(Boolean).join(''),
     };

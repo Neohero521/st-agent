@@ -24,8 +24,7 @@ export function loadSettings() {
     c.extensionSettings[MODULE] = c.extensionSettings[MODULE] || {};
     const raw = c.extensionSettings[MODULE];
     setSettings({ ...DEFAULT_SETTINGS, ...raw });
-    // 迁移：老版本的默认单次输出上限只有 4096，写卡/长脚本必被切在半句。
-    // 只在用户没自己动过（还是 4096）时抬到新默认，动过的一律尊重用户。
+    // 迁移：老版本默认输出上限较低；只在用户仍使用旧默认值时抬升。
     if ((Number(raw.schemaVersion) || 0) < 3) {
         if (Number(settings.maxTokens) === 4096) settings.maxTokens = DEFAULT_SETTINGS.maxTokens;
         settings.schemaVersion = 3;
@@ -42,20 +41,19 @@ export function loadSettings() {
         c.extensionSettings[MODULE] = settings;
         c.saveSettingsDebounced?.();
     }
-    // v1.53.1：预设读取补全后，「读用户预设」默认开、且不限字数（0 = 全文）。
-    // 老存档里如果被关过，迁移时开一次；之后仍可在抽屉里手动关。
-    if ((Number(raw.schemaVersion) || 0) < 5) {
-        settings.usePreset = true;
-        if (!settings.presetCharLimit) settings.presetCharLimit = 0;
-        settings.schemaVersion = 5;
-        c.extensionSettings[MODULE] = settings;
-        c.saveSettingsDebounced?.();
-    }
     // v1.55：默认开启「完全隔离」。老存档里如果聊天工具还勾着，升级时直接压住一次，
     // 并把这条通道写进设置里（用户以后想开，得先自己关掉完全隔离）。
     if ((Number(raw.schemaVersion) || 0) < 6) {
         settings.quietMode = true;
         settings.schemaVersion = 6;
+        c.extensionSettings[MODULE] = settings;
+        c.saveSettingsDebounced?.();
+    }
+    if ((Number(raw.schemaVersion) || 0) < 7) {
+        // v1.61 移除专用预设读取/写卡上下文设置；聊天背景开关保留。
+        delete settings.usePreset;
+        delete settings.presetCharLimit;
+        settings.schemaVersion = 7;
         c.extensionSettings[MODULE] = settings;
         c.saveSettingsDebounced?.();
     }
@@ -67,7 +65,6 @@ export function loadSettings() {
     settings.maxHistoryChars = clampNum(settings.maxHistoryChars, 2000, 200000, DEFAULT_SETTINGS.maxHistoryChars);
     settings.sessionLimit = clampNum(settings.sessionLimit, 1, 200, DEFAULT_SETTINGS.sessionLimit);
     settings.sessionCharBudget = clampNum(settings.sessionCharBudget, 50000, 5000000, DEFAULT_SETTINGS.sessionCharBudget);
-    settings.presetCharLimit = clampNum(settings.presetCharLimit, 0, 200000, DEFAULT_SETTINGS.presetCharLimit);
     if (!['auto', 'write', 'all'].includes(settings.approval)) settings.approval = DEFAULT_SETTINGS.approval;
     if (!['auto', 'off'].includes(settings.streamMode)) settings.streamMode = DEFAULT_SETTINGS.streamMode;
     c.extensionSettings[MODULE] = settings;

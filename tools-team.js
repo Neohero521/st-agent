@@ -34,7 +34,7 @@ export const TOOLS = [
             subject: 'string 一句话说清这条任务要产出什么',
             description: 'string 可选，验收标准与已知约束',
             blocked_by: 'array 可选，依赖的任务 id 列表（如 ["task-1"]），全部完成这条才算就绪',
-            write_scopes: 'array 可选，会碰的相对路径前缀（如 ["cards/Seraphina","books/TestBook"]）',
+            write_scopes: 'array 可选，会影响的对象或路径前缀（仅作提示，不是权限锁）',
             owner: 'string 可选，直接指定负责人（子任务名或 lead）',
         },
         run: async a => {

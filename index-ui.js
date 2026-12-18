@@ -9,9 +9,9 @@ import { runAgent } from './index-agent.js';
 import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
 import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
 import { registerChatTools } from './index-tools.js';
+import { helperInfo } from './tools-control.js';
 import { createSession, switchSession, deleteSession, renameSession, renderSessionList, sessionDiag } from './index-sessions.js';
 import { journalInfo } from './index-persist.js';
-import { enforceQuiet, scanIsolation, cleanIsolation } from './adv-lib-isolation.js';
 
 /* ------------------------------ UI ------------------------------ */
 
@@ -111,24 +111,15 @@ export function buildPanel() {
                 </div>
 
                 <div class="sta-group">
-                    <div class="sta-group-title">写卡与上下文</div>
+                    <div class="sta-group-title">聊天背景</div>
                     <label class="sta-field sta-switch">
-                        <span>读用户预设</span>
-                        <input class="sta-use-preset" type="checkbox" />
-                    </label>
-                    <label class="sta-field sta-switch">
-                        <span>带当前聊天</span>
+                        <span>附带当前聊天摘要</span>
                         <input class="sta-chat-context" type="checkbox" />
                     </label>
                     <label class="sta-field">
                         <span>带入最近几条</span>
                         <input class="sta-chat-turns" type="number" min="2" max="40" step="1" />
-                        <span class="sta-field-tip">发送任务时，把酒馆里正在进行的对话（最近这么多楼）一起交给 Agent，它才知道现在聊到哪，不用你把前情再说一遍。</span>
-                    </label>
-                    <label class="sta-field">
-                        <span>预设上限字数</span>
-                        <input class="sta-preset-limit" type="number" min="0" max="200000" step="1000" />
-                        <span class="sta-field-tip">「读用户预设」时，把预设里所有提示词（含插入到聊天中的破限、nudge、作者注）拼进系统提示，每次请求都带上。默认 0 = 全文不截断；填正数才按字数封顶，预设特别长时可用来省上下文。</span>
+                        <span class="sta-field-tip">只在你主动向 Agent 面板发送任务时，把最近几楼作为只读背景；不会注入酒馆原生聊天请求。</span>
                     </label>
                 </div>
 
@@ -156,27 +147,22 @@ export function buildPanel() {
                     <div class="sta-group-title">长期设定</div>
                     <label class="sta-field">
                         <span>常驻指令（每轮都在，始终生效）</span>
-                        <textarea class="sta-instr" rows="3" placeholder="例如：写卡一律中文、变量写中文键名、不要用 XML 包裹 MVU 变量、UI 走 Galgame 暗金风"></textarea>
-                        <span class="sta-field-tip">放进 system 最前面，比本插件其余风格建议优先。适合放长期习惯，不适合放一次性的任务要求。</span>
+                        <textarea class="sta-instr" rows="3" placeholder="例如：优先使用 th.call；执行高危操作前先说明影响；所有结论用中文"></textarea>
+                        <span class="sta-field-tip">作为 Agent 的长期附加指令，只作用于 ST Agent 面板会话。</span>
                     </label>
                 </div>
 
                 <div class="sta-group">
                     <div class="sta-group-title">插件</div>
                     <label class="sta-field sta-switch">
-                        <span title="开启后本扩展不往酒馆的聊天请求里加任何东西：不挂工具定义、不留全局注入槽。写卡/改卡只在你主动开面板执行时发生。">完全隔离（不影响正常聊天）</span>
+                        <span title="开启后本扩展不向酒馆原生聊天请求注册工具，也不保留全局注入槽。">完全隔离（不影响正常聊天）</span>
                         <input class="sta-quiet-mode" type="checkbox" />
                     </label>
                     <label class="sta-field sta-switch">
-                        <span title="开启后，酒馆每一次聊天请求都会带上 1 个工具定义（可调 Agent 的全部工具）。会改变正常角色扮演的模型行为、多花 token；不写卡时保持关闭。完全隔离开启时此项不生效。">聊天模型可调 Agent 工具</span>
+                        <span title="谨慎开启：酒馆原生聊天模型可通过一个总入口调用 Agent 工具。可能改变普通聊天行为并增加 token。">允许酒馆聊天模型调用 Agent 总入口</span>
                         <input class="sta-register-tools" type="checkbox" />
                     </label>
-                    <div class="sta-field sta-selfcheck-row">
-                        <span>隔离自检</span>
-                        <button type="button" class="sta-btn ghost sta-isolate-btn">扫一次</button>
-                    </div>
-                    <div class="sta-selfcheck-out sta-isolate-out">查：工具注册 / 全局注入 / 预设里带本插件署名的提示词 / 事件触发器 / 本插件全局正则。</div>
-                    <div class="sta-hint">模型：默认用酒馆「API 连接」里的当前配置，不需要另建连接。<br>能力：<span class="sta-bridge-state">检测中…</span></div>
+                    <div class="sta-hint">模型：默认使用酒馆「API 连接」的当前配置。<br>通道：<span class="sta-bridge-state">检测中…</span></div>
                     <div class="sta-field sta-selfcheck-row">
                         <span>自检</span>
                         <button type="button" class="sta-btn ghost sta-selfcheck-btn">跑一次</button>
@@ -216,16 +202,12 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const maxTokens = root.querySelector('.sta-maxtokens');
     const policy = root.querySelector('.sta-approval-policy');
     const streamMode = root.querySelector('.sta-stream-mode');
-    const usePreset = root.querySelector('.sta-use-preset');
     const chatContext = root.querySelector('.sta-chat-context');
     const chatTurns = root.querySelector('.sta-chat-turns');
-    const presetLimit = root.querySelector('.sta-preset-limit');
     const planMode = root.querySelector('.sta-plan-mode');
     const batchConfirm = root.querySelector('.sta-batch-confirm');
     const regTools = root.querySelector('.sta-register-tools');
     const quietMode = root.querySelector('.sta-quiet-mode');
-    const isolateBtn = root.querySelector('.sta-isolate-btn');
-    const isolateOut = root.querySelector('.sta-isolate-out');
     const sessionsBtn = root.querySelector('.sta-sessions-btn');
     const sessPanel = root.querySelector('.sta-sessions');
     const sessList = root.querySelector('.sta-sessions-list');
@@ -233,7 +215,7 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     const newSess = root.querySelector('.sta-new-session');
     const sessCount = root.querySelector('.sta-sessions-count');
 
-    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, quietMode, usePreset, chatContext, chatTurns, presetLimit, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
+    setCurrentView({ root, panel, log, input, send, stop, status, drawer, profileSel, maxSteps, maxTokens, policy, streamMode, planMode, batchConfirm, regTools, quietMode, chatContext, chatTurns, sessionsBtn, sessPanel, sessionsList: sessList, sessClose, newSess, sessCount });
 
     root.querySelector('.sta-fab').addEventListener('click', () => togglePanel(true));
     root.querySelector('.sta-close').addEventListener('click', () => togglePanel(false));
@@ -285,48 +267,33 @@ export function bindPanel(root) {    const panel = root.querySelector('.sta-pane
     });
     policy.addEventListener('change', () => { settings.approval = policy.value; saveSettings(); });
     streamMode.addEventListener('change', () => { settings.streamMode = streamMode.value; saveSettings(); });
-    usePreset.addEventListener('change', () => { settings.usePreset = usePreset.checked; saveSettings(); });
     chatContext.addEventListener('change', () => { settings.chatContext = chatContext.checked; saveSettings(); });
     chatTurns.addEventListener('change', () => {
         settings.chatContextTurns = Math.min(40, Math.max(2, Number(chatTurns.value) || 8));
         saveSettings();
         syncSettingsUI();
     });
-    presetLimit.addEventListener('change', () => {
-        settings.presetCharLimit = Math.min(200000, Math.max(0, Number(presetLimit.value) || 0));
-        saveSettings();
-        syncSettingsUI();
-    });
     planMode.addEventListener('change', () => { settings.planMode = planMode.checked; saveSettings(); });
     batchConfirm.addEventListener('change', () => { settings.batchConfirm = batchConfirm.checked; saveSettings(); });
-    regTools.addEventListener('change', () => { settings.registerChatTools = regTools.checked; saveSettings(); registerChatTools(); });
-    quietMode.addEventListener('change', () => {
-        settings.quietMode = quietMode.checked;
+    regTools.addEventListener('change', () => {
+        if (regTools.checked && settings.quietMode) {
+            settings.quietMode = false;
+            quietMode.checked = false;
+        }
+        settings.registerChatTools = regTools.checked;
         saveSettings();
-        try { registerChatTools(); enforceQuiet(); } catch { /* 清不动不影响开关 */ }
+        registerChatTools();
         syncSettingsUI();
     });
-    isolateBtn.addEventListener('click', () => {
-        try {
-            const before = scanIsolation();
-            if (!before.total) {
-                isolateOut.textContent = '干净：工具注册 / 全局注入 / 预设 / 触发器 / 全局正则里都没有本插件的东西。';
-                return;
-            }
-            const lines = [
-                `工具注册 ${before.chat_tools.length} 个`,
-                `全局注入 ${before.injects.length} 条`,
-                `预设里带署名的提示词 ${before.preset_prompts.length} 条`,
-                `启用中的触发器 ${before.triggers.length} 个`,
-                `全局正则 ${before.regexes.length} 条`,
-            ].join('；');
-            const go = window.confirm(`检出：${lines}。\n\n清理会删掉本插件写进当前预设的提示词、停用本插件的全局正则与触发器（用户自己写的内容不动）。继续？`);
-            if (!go) { isolateOut.textContent = `只扫描，未清理。${lines}`; return; }
-            const r = cleanIsolation({ deep: true, confirm: true });
-            isolateOut.textContent = `已清理：工具 ${r.removedTools.length} 个、注入 ${r.clearedKeys.length} 条、预设 ${r.preset_removed.length} 条、触发器 ${r.triggers_stopped} 个、正则 ${r.regex_disabled.length} 条。`;
-        } catch (error) {
-            isolateOut.textContent = `清理失败：${error?.message || error}`;
+    quietMode.addEventListener('change', () => {
+        settings.quietMode = quietMode.checked;
+        if (settings.quietMode) {
+            settings.registerChatTools = false;
+            regTools.checked = false;
         }
+        saveSettings();
+        try { registerChatTools(); } catch { /* 清不动不影响开关 */ }
+        syncSettingsUI();
     });
 
     /* ---------- 会话列表 ---------- */
@@ -482,7 +449,7 @@ export function selfPath() {
 }
 
 /**
- * 自检：一行字把「版本 / 会话与条目 / 副本有没有在写 / 角色卡与世界书到底刷出来没有」摆清楚。
+ * 自检：汇总版本、会话、持久化副本、宿主通道和视口信息。
  * 手机端出问题时让用户念这一行，比来回猜十轮都快。
  */
 export async function runSelfCheck(outEl) {
@@ -505,13 +472,12 @@ export async function runSelfCheck(outEl) {
     } catch { parts.push('副本读失败'); }
 
     try {
-        const rows = document.querySelectorAll('#rm_print_characters_block .character_select').length;
-        const books = document.querySelectorAll('#world_info option').length;
         const c = ctx();
-        const chars = Array.isArray(c && c.characters) ? c.characters.length : -1;
-        parts.push(`角色卡${rows}行/数据${chars}`);
-        parts.push(`世界书${books > 0 ? books - 1 : 0}本`);
-    } catch { parts.push('界面计数失败'); }
+        const th = helperInfo();
+        parts.push(`消息${Array.isArray(c?.chat) ? c.chat.length : 0}`);
+        parts.push(th.online ? `JSR v${th.version || '?'}/${th.methods}` : 'JSR未检测');
+        parts.push(window.__staBridgeOnline ? '桥接在线' : '桥接离线');
+    } catch { parts.push('宿主探测失败'); }
 
     try {
         const w = window;
