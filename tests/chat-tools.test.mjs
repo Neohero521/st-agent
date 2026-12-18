@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import {
     CHAT_TOOL_DISPATCHER, CHAT_TOOL_PREFIX, legacyChatToolName, isOursChatTool,
     chatToolNamesToPurge, shouldAttachChatTools, dispatcherDefinition,
+    chatToolApprovalRequired, chatToolApprovalMessage,
 } from '../chat-tools-pure.js';
 
 test('旧版命名：点号换成下划线并加 stagent_ 前缀', () => {
@@ -41,19 +42,41 @@ test('清理名单去重，且不重复推同名的历史项', () => {
     assert.equal(names.length, 1);
 });
 
-test('默认不附着：两个开关都得为真', () => {
+test('默认不附着：总开关、聊天工具开关和完全隔离闸都必须放行', () => {
     assert.equal(shouldAttachChatTools({}), false);
     assert.equal(shouldAttachChatTools({ enabled: true }), false);
     assert.equal(shouldAttachChatTools({ registerChatTools: true }), false, '插件总开关关掉也不许挂');
     assert.equal(shouldAttachChatTools({ enabled: true, registerChatTools: false }), false);
-    assert.equal(shouldAttachChatTools({ enabled: true, registerChatTools: true }), true);
+    assert.equal(shouldAttachChatTools({ enabled: true, registerChatTools: true, quietMode: true }), false);
+    assert.equal(shouldAttachChatTools({ enabled: true, registerChatTools: true, quietMode: false }), true);
+});
+
+test('聊天原生工具路径：高危操作在任何审批模式下都要确认', () => {
+    assert.equal(chatToolApprovalRequired(3, { approval: 'auto' }), true);
+    assert.equal(chatToolApprovalRequired(3, { approval: 'write' }), true);
+    assert.equal(chatToolApprovalRequired(3, { approval: 'all' }), true);
+});
+
+test('聊天原生工具路径：按审批模式处理写入和只读调用', () => {
+    assert.equal(chatToolApprovalRequired(2, { approval: 'auto' }), false);
+    assert.equal(chatToolApprovalRequired(2, { approval: 'write' }), true);
+    assert.equal(chatToolApprovalRequired(1, { approval: 'write' }), false);
+    assert.equal(chatToolApprovalRequired(1, { approval: 'all' }), true);
+});
+
+test('聊天审批文案包含工具名和参数，且超长参数被裁剪', () => {
+    const message = chatToolApprovalMessage('th.call', { fn: 'generate', huge: 'x'.repeat(900) }, 3);
+    assert.match(message, /高危操作/);
+    assert.match(message, /th\.call/);
+    assert.ok(message.includes('generate'));
+    assert.ok(message.length < 900);
 });
 
 test('总入口：一个名字、一个 tool 参数、描述里写明正常聊天别调', () => {
-    const def = dispatcherDefinition({ toolCount: 244 });
+    const def = dispatcherDefinition({ toolCount: 33 });
     assert.equal(def.name, CHAT_TOOL_DISPATCHER);
     assert.equal(def.name, CHAT_TOOL_PREFIX);
     assert.ok(def.description.includes('正常角色扮演'));
-    assert.ok(def.description.includes('244'), '描述里应给出工具规模的上界提示');
+    assert.ok(def.description.includes('33'), '描述里应给出当前工具规模提示');
     assert.equal(def.description.length < 400, true, '描述必须短，它每轮都进请求');
 });

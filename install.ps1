@@ -31,7 +31,7 @@ if ($UserHandle -and (Test-Path (Join-Path $DataDir $UserHandle))) {
 # 源：zip 版在 st-agent\ 子目录；如果脚本直接放在仓库根（根即扩展），就用本目录
 $Src = Join-Path $Here "st-agent"
 if (-not (Test-Path (Join-Path $Src "manifest.json"))) { $Src = $Here }
-foreach ($f in @("manifest.json", "index.js", "tools.js", "adv-tools.js", "style.css")) {
+foreach ($f in @("manifest.json", "index.js", "tools.js", "style.css")) {
     if (-not (Test-Path (Join-Path $Src $f))) {
         Write-Error "找不到扩展文件 $f"
         exit 1
@@ -41,9 +41,14 @@ New-Item -ItemType Directory -Force -Path $ExtDir | Out-Null
 $ExtTarget = Join-Path $ExtDir "st-agent"
 if (Test-Path $ExtTarget) { Remove-Item $ExtTarget -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $ExtTarget | Out-Null
-# 全部 .js 一起拷：adv-tools-v14..v21 是探针按文件名动态 import 的，漏一个那层工具就静默失效
-Get-ChildItem -Path $Src -File | Where-Object { $_.Extension -in ".js", ".css" } | Copy-Item -Destination $ExtTarget -Force
-Write-Host ("  扩展层文件 " + (Get-ChildItem -Path $ExtTarget -Filter "adv-tools-v*.js" -File).Count + " 个（应为 8：v14..v21）")
+# v1.61 是固定 ESM 模块图；manifest、全部 js/css 和 assets 都必须复制。
+Get-ChildItem -Path $Src -File |
+    Where-Object { $_.Name -eq "manifest.json" -or $_.Extension -in ".js", ".css" } |
+    Copy-Item -Destination $ExtTarget -Force
+$AssetsSrc = Join-Path $Src "assets"
+if (Test-Path $AssetsSrc) {
+    Copy-Item $AssetsSrc -Destination $ExtTarget -Recurse -Force
+}
 Write-Host "OK 扩展 -> $ExtTarget"
 
 # 3. 可选：磁盘桥接
@@ -68,5 +73,5 @@ if ($WithBridge) {
 }
 
 Write-Host ""
-Write-Host "完成。刷新酒馆页面，右下角出现「Agent」悬浮球。"
-Write-Host "自检：F12 控制台执行 STAgent.tools.length（无桥接 164，有桥接 173）"
+Write-Host "完成。彻底刷新酒馆页面；桌面端使用右下角悬浮球，移动端从魔法棒菜单打开 ST Agent。"
+Write-Host "自检：F12 控制台执行 STAgent.tools.length（v1.61 无桥接为 33，桥接在线为 42）"

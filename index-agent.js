@@ -298,11 +298,9 @@ export async function runAgent(task) {
             draft.finalize({ keep: false, reasoning: generated.reasoning });
             messages.push({ role: 'assistant', content: reply });
 
-            // —— plan-mode：计划里要动数据就先过用户，批准前一条都不执行 ——
-            // 注意 ops.plan 本身是只读预演，但它意味着下一步会 ops.apply，所以也算"写意图"
+            // —— plan-mode：计划里有写入或高危调用时，先过用户批准，批准前一条都不执行 ——
             const writeCalls = calls.filter(call => riskOf(call) >= 2);
-            const planIntent = writeCalls.length > 0
-                || calls.some(call => call.name === 'ops.plan' || call.name === 'ops.apply');
+            const planIntent = writeCalls.length > 0;
             if (planMatch && settings.planMode && planIntent) {
                 const approved = await askPlan(planMatch[1].trim(), calls, abortController?.signal);
                 if (!approved) {

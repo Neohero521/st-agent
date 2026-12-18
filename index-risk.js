@@ -1,13 +1,3 @@
-import { MODULE, BRIDGE_ID, DEFAULT_SETTINGS, settings, abortController, running, bridgeOnline, generateOverride, messages, currentView, setSettings, setAbortController, setRunning, setBridgeOnline, setMessages, setCurrentView, setGenerateOverride } from './index-state.js';
-import { ctx, loadSettings, saveSettings, pingBridge, getProfiles, generateRawFn, getGenerateRaw, serializeHistory, rawGenerate } from './index-boot.js';
-import { typewrite, MODEL_FIELD, buildChatPayload, streamChatCompletion } from './index-stream.js';
-import { buildSystemPrompt } from './index-prompt.js';
-import { parseToolCalls, repairJson, buildCall, extractFinal, sumChars, compactHistory, stepGenerate } from './index-loop.js';
-import { runAgent } from './index-agent.js';
-import { html, buildPanel, bindPanel } from './index-ui.js';
-import { buildMenuEntry, togglePanel, setBusy, updateStatus, addLog, addStreamingDraft } from './index-ui2.js';
-import { askPlan, askApprovalBatch, askApproval, submitTask, populateProfiles, syncSettingsUI } from './index-ui3.js';
-import { registerChatTools } from './index-tools.js';
 import { toolByName, activeTools } from './tools.js';
 import { planGate } from './index-plan.js';
 import { unknownToolHint } from './index-agent-policy.js';
@@ -108,10 +98,6 @@ export function summarizeArgs(args) {
 /** 计划卡用的人类可读目标：能读懂"改哪儿"比看一坨 JSON 有用 */
 export function briefArgs(name, args) {
     const a = args && typeof args === 'object' ? args : {};
-    if (name === 'ops.plan' || name === 'ops.apply') {
-        const n = Array.isArray(a.ops) ? a.ops.length : 0;
-        return `${n} 条操作`;
-    }
     if (a.name && a.comment) return `${a.name} / ${a.comment}`;
     if (a.name && a.newName) return `${a.name} → ${a.newName}`;
     if (a.path) return String(a.path);

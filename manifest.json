@@ -1,9 +1,9 @@
 {
   "display_name": "ST Agent",
   "name": "st-agent",
-  "version": "1.61.0",
+  "version": "1.61.1",
   "author": "Neohero521",
-  "description": "**v1.61.0 最小 Agent 内核**：按确认边界移除全部角色卡、世界书、预设、正则、酒馆助手脚本、变量、楼层、MVU/EJS、生成器/审计器等专用写卡工具与历史模块；只保留 Agent 会话循环、计划/任务/目标/子任务/作业、审批与流式 UI，以及 runtime.info、th.api/th.call、st.command、js.eval、可选 fs/exec 桥接等通用真实操控通道。默认完全隔离，不向酒馆原生聊天注入工具或提示词。npm test 31/31。",
+  "description": "**v1.61.1 最小 Agent 内核修复版**：保留 Agent 会话循环、计划/任务/目标/子任务/作业、审批与流式 UI，以及 runtime.info、th.api/th.call、st.command、js.eval、可选 fs/exec 桥接等通用操控通道；修复安装脚本漏复制 manifest/assets、旧发布同步脚本和聊天总入口审批问题。默认完全隔离，不向普通酒馆聊天注入工具或提示词。npm test 34/34。",
   "loading_order": 100,
   "js": "index.js",
   "css": "style.css",

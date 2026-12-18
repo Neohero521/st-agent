@@ -34,18 +34,20 @@ fi
 # 源：zip 版在 st-agent/ 子目录；如果脚本直接放在仓库根（根即扩展），就用本目录
 SRC="$HERE/st-agent"
 [ -f "$SRC/manifest.json" ] || SRC="$HERE"
-if [ ! -f "$SRC/manifest.json" ] || [ ! -f "$SRC/index.js" ] || [ ! -f "$SRC/tools.js" ] || [ ! -f "$SRC/adv-tools.js" ]; then
-    echo "✗ 找不到扩展文件（manifest.json / index.js / tools.js / adv-tools.js）"
+if [ ! -f "$SRC/manifest.json" ] || [ ! -f "$SRC/index.js" ] || [ ! -f "$SRC/tools.js" ] || [ ! -f "$SRC/style.css" ]; then
+    echo "✗ 找不到扩展文件（manifest.json / index.js / tools.js / style.css）"
     exit 1
 fi
 mkdir -p "$EXT_DIR"
 rm -rf "$EXT_DIR/st-agent"
 mkdir -p "$EXT_DIR/st-agent"
-# 注意：必须把全部 .js 一起拷走 —— adv-tools-v14..v21 是探针按文件名动态 import 的，
-# 漏掉任何一个，对应那几层工具就静默失效（工具数会少一大截）
-cp "$SRC"/*.js "$SRC"/*.css "$EXT_DIR/st-agent/"
-LAYERS=$(ls -1 "$EXT_DIR"/st-agent/adv-tools-v*.js 2>/dev/null | wc -l)
-echo "  扩展层 adv-tools-v*.js 共 $LAYERS 个（应是 8 个：v14/v15/v16/v17/v18/v19/v20/v21）"
+# v1.61 起是固定 ESM 模块图，不再按 adv-tools-v* 动态探针加载；
+# manifest、全部 js/css 和 assets 必须一起复制，否则扩展无法被酒馆识别。
+find "$SRC" -maxdepth 1 -type f \( -name 'manifest.json' -o -name '*.js' -o -name '*.css' -o -name 'LICENSE' \) -exec cp {} "$EXT_DIR/st-agent/" \;
+if [ -d "$SRC/assets" ]; then
+    cp -R "$SRC/assets" "$EXT_DIR/st-agent/"
+fi
+echo "  已复制 manifest、ESM 模块、样式与 assets"
 echo "✓ 扩展 → $EXT_DIR/st-agent"
 
 # 3. 可选：磁盘桥接
@@ -63,5 +65,5 @@ if [ "$WITH_BRIDGE" = "yes" ]; then
 fi
 
 echo ""
-echo "完成。刷新酒馆页面，右下角出现「Agent」悬浮球。"
-echo "自检：F12 控制台执行 STAgent.tools.length（无桥接 164，有桥接 173）"
+echo "完成。彻底刷新酒馆页面；桌面端使用右下角悬浮球，移动端从魔法棒菜单打开 ST Agent。"
+echo "自检：F12 控制台执行 STAgent.tools.length（v1.61 无桥接为 33，桥接在线为 42）"

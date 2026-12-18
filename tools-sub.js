@@ -126,7 +126,7 @@ export const TOOLS = [
     {
         name: 'sub.cancel',
         kind: 'read',
-        desc: '中止一个还在跑的子任务。已经结束的返回 false（没什么可中止的）。中止不会回滚它已经写下的东西——那些写活该 undo 的用 ops.undo。',
+        desc: '中止一个还在跑的子任务。已经结束的返回 false（没什么可中止的）。中止不会自动回滚它已经执行的宿主操作或文件修改。',
         params: { name: 'string 子任务名' },
         run: async a => {
             const done = cancelSub(a.name);

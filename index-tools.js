@@ -1,8 +1,15 @@
 import { getContext } from '../../../extensions.js';
 import { settings } from './index-state.js';
-import { executeTool } from './index-risk.js';
+import { executeTool, riskOf } from './index-risk.js';
 import { activeTools } from './tools.js';
-import { CHAT_TOOL_DISPATCHER, chatToolNamesToPurge, dispatcherDefinition, shouldAttachChatTools } from './chat-tools-pure.js';
+import {
+    CHAT_TOOL_DISPATCHER,
+    chatToolApprovalMessage,
+    chatToolApprovalRequired,
+    chatToolNamesToPurge,
+    dispatcherDefinition,
+    shouldAttachChatTools,
+} from './chat-tools-pure.js';
 
 /* ------------------------------ 聊天内工具注册 ------------------------------
  * 只在用户显式打开「允许聊天模型调用 Agent 工具」时，注册 **一个** 总入口 `stagent`。
@@ -79,7 +86,18 @@ function buildDispatcher() {
                 }
             }
             try {
-                const result = await executeTool({ name: rawTool, args: args && typeof args === 'object' ? args : {} });
+                const call = { name: rawTool, args: args && typeof args === 'object' ? args : {} };
+                const level = riskOf(call);
+                if (chatToolApprovalRequired(level, settings)) {
+                    // 聊天模型发起的工具调用发生在 ST 原生生成链路里，不能复用 Agent 面板审批卡；
+                    // 用同步确认框拦住 th.call/js.eval/st.command/exec/fs 写入，拒绝时不执行。
+                    const approved = typeof window.confirm === 'function'
+                        && window.confirm(chatToolApprovalMessage(rawTool, call.args, level));
+                    if (!approved) {
+                        return JSON.stringify({ ok: false, denied: true, error: '用户拒绝执行该操作。' });
+                    }
+                }
+                const result = await executeTool(call);
                 const out = typeof result === 'string' ? result : JSON.stringify(result);
                 // 聊天模型的上下文很贵：超长结果截断，并提示去面板看全文
                 const LIMIT = 8000;

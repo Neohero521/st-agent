@@ -54,13 +54,6 @@ export function askPlan(planText, calls, signal) {
         };
         calls.forEach((call, i) => {
             pushRow(call.name, call.args, `${i + 1}.`);
-            // 批处理把明细展开：用户要看到这里面到底动了哪几条
-            if ((call.name === 'ops.plan' || call.name === 'ops.apply') && Array.isArray(call.args?.ops)) {
-                call.args.ops.forEach(op => {
-                    const inner = String(op?.tool || op?.name || '?');
-                    pushRow(inner, op?.args || {}, '·', true);
-                });
-            }
         });
 
         currentView.log.appendChild(card);

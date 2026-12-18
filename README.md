@@ -2,7 +2,7 @@
 
 运行在 SillyTavern 与 JS-Slash-Runner（酒馆助手）内部的通用 Agent 扩展。
 
-> 当前版本：**v1.61.0 · Minimal Agent Kernel**
+> 当前版本：**v1.61.1 · Minimal Agent Kernel**
 >
 > 本版本只保留 Agent 运行时和通用宿主操控通道。角色卡、世界书、预设、正则、脚本、变量、楼层、MVU/EJS 等专用写卡 CRUD 与生成/审计子系统已移除；需要操作这些宿主对象时，由 Agent 通过 `th.call`、`st.command` 或 `js.eval` 调用真实接口。
 
@@ -67,7 +67,7 @@ st-agent-bridge/
 - 启动时清理历史版本遗留的 `stagent_*` ToolManager 注册；
 - 不使用 `extensionPrompts` 向普通聊天注入 Agent 提示。
 
-只有你主动打开 ST Agent 面板发送任务时，Agent 才会运行。若手动开启“允许酒馆聊天模型调用 Agent 总入口”，酒馆原生聊天请求会携带一个工具定义；普通角色扮演时建议保持关闭。
+只有你主动打开 ST Agent 面板发送任务时，Agent 才会运行。若手动开启“允许酒馆聊天模型调用 Agent 总入口”，酒馆原生聊天请求会携带一个工具定义；普通角色扮演时建议保持关闭。该通道执行 `th.call`、`st.command`、`js.eval`、`exec` 或文件写入前仍会弹出确认。
 
 ## 开发验证
 
@@ -77,7 +77,7 @@ npm test
 
 当前测试覆盖：
 
-- 聊天工具隔离策略；
+- 聊天工具隔离与聊天通道审批策略；
 - Agent 未知工具纠错与临时错误策略；
 - 重复工具调用守卫；
 - 工具调用/结果历史压缩配对。
